@@ -5,6 +5,28 @@ import XCTest
 
 @MainActor
 final class MoonCustomizationTests: XCTestCase {
+    func testOnlyRequestedBackgroundTabsShowTheConfirmation() throws {
+        let browser = Browser(record: WindowRecord())
+        defer { browser.closeAll() }
+        browser.newTab(fresh: true)
+        let first = try XCTUnwrap(browser.active)
+        let url = try XCTUnwrap(URL(string: "about:blank#background-tab"))
+
+        let foreground = browser.open(url, foreground: true, notifyBackgroundOpen: true)
+        XCTAssertEqual(browser.activeID, foreground.id)
+        XCTAssertNil(browser.announcement)
+
+        browser.open(url, foreground: false, from: first, mayWait: true)
+        XCTAssertNil(browser.announcement)
+
+        let background = browser.open(url, foreground: false, from: foreground, mayWait: true,
+                                      notifyBackgroundOpen: true)
+        XCTAssertEqual(browser.activeID, foreground.id)
+        XCTAssertTrue(browser.tabs.contains { $0 === background })
+        XCTAssertEqual(browser.announcement, "New background tab opened")
+        XCTAssertNil(browser.announcedFile)
+    }
+
     func testSafariIdentityTracksInstalledWebKit() {
         XCTAssertTrue(Web.userAgentName.hasPrefix("Version/"))
         XCTAssertTrue(Web.userAgentName.hasSuffix("Safari/605.1.15"))

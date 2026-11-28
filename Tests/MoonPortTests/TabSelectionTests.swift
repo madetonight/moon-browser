@@ -13,6 +13,7 @@ final class TabSelectionTests: XCTestCase {
         _ = NSApplication.shared
         NSApp.setActivationPolicy(.prohibited)
         let browser = makeBrowser()
+        defer { browser.closeAll() }
         let tabs = browser.shownTabs
         XCTAssertEqual(tabs.count, 4)
 
@@ -36,6 +37,11 @@ final class TabSelectionTests: XCTestCase {
         NSApp.setActivationPolicy(.prohibited)
         let browser = makeBrowser()
         let tabs = browser.shownTabs
+        let oldSplitView = browser.prefs.splitView
+        defer {
+            browser.closeAll()
+            browser.prefs.splitView = oldSplitView
+        }
         browser.prefs.splitView = true
         browser.pair(tabs[1], with: tabs[0], onLeft: false)
         browser.select(tabs[3])
@@ -53,9 +59,10 @@ final class TabSelectionTests: XCTestCase {
 
     private func makeBrowser() -> Browser {
         let browser = Browser(record: WindowRecord())
+        browser.closeAll()
         for word in ["one", "two", "three", "four"] {
-            if browser.tabs.last?.isBlank == false { browser.newTab() }
-            browser.tabs.last?.restore(url: URL(string: "https://\(word).example/")!, title: word)
+            browser.newTab(fresh: true)
+            browser.active?.restore(url: URL(string: "https://\(word).example/")!, title: word)
         }
         return browser
     }

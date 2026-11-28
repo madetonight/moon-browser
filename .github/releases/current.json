@@ -1,22 +1,22 @@
 {
   "repository": "madetonight/moon-browser",
-  "tag": "v0.4.21-beta",
-  "build": "2026112602",
-  "title": "Moon 0.4.21 beta",
+  "tag": "v0.4.22-beta",
+  "build": "2026112801",
+  "title": "Moon 0.4.22 beta",
   "keep_latest_only": true,
   "assets": [
     {
-      "name": "Moon-0.4.21-arm64.dmg",
-      "size": 5320906,
-      "sha256": "775b8f9f0f2290c9ffbd8f94a33262de74b4854f0f9d64a209492b2bf17b63fb",
-      "blob": "bf1f1ab1968fa6a8d0884c09b30a80677b7ea2d3"
+      "name": "Moon-0.4.22-arm64.dmg",
+      "size": 5810168,
+      "sha256": "718804452e582d11545038ea9e0c4290f2a56fa70fa125623515c94aeb8b55bf",
+      "blob": "10850e79f0cb73856fd0d438e5e3a860e7b7cb60"
     }
   ],
   "feed": {
     "name": "appcast.xml",
-    "size": 1984,
-    "sha256": "836ae29215c81c3fe1bc707e95661f7621b569fe21c1317763bd36d5813277c1",
-    "blob": "07abb198bd372fba9516d6e5f4545fa8ebc2b62b"
+    "size": 1975,
+    "sha256": "5777b4ed18ac8088229efdc70236bc7f0e7e7e8cef8dfb7bc140c1b0836ebbf7",
+    "blob": "dc4660c3c3d1d1e977f300701167280c2db4d7af"
   },
-  "notes": "# Moon 0.4.21 beta\n\n- Switch between **Search** and **Ask AI** on the Moon home page. Press Return in Ask AI to open your question in ChatGPT.\n- Click **New tab** in the sidebar to open a fresh tab each time. **⌘T** keeps the floating address field when enabled.\n- Extensions, Bookmarks, Downloads, Translate, and Orbit are back in the sidebar.\n\nThis Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization.\n"
+  "notes": "# Moon 0.4.22 beta\n\n- Moon briefly shows **New background tab opened** when you open a link behind the current page.\n- Tab lookup, tab groups, session saves, and scroll reporting do less work. Closed tabs release their history and session observers.\n- Composer keyboard handling now checks the event type before reading key-repeat state.\n\nThis Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization.\n"
 }

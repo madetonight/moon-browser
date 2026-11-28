@@ -677,7 +677,8 @@ struct AddressField: NSViewRepresentable {
             doCommandBy command: Selector
         ) -> Bool {
             if command == #selector(NSResponder.insertTab(_:)), let switchMode {
-                if NSApp.currentEvent?.isARepeat != true { switchMode() }
+                if let event = NSApp.currentEvent, event.type == .keyDown, event.isARepeat { return true }
+                switchMode()
                 return true
             }
             if let question {

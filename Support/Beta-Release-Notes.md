@@ -1,7 +1,7 @@
-# Moon 0.4.21 beta
+# Moon 0.4.22 beta
 
-- Switch between **Search** and **Ask AI** on the Moon home page. Press Return in Ask AI to open your question in ChatGPT.
-- Click **New tab** in the sidebar to open a fresh tab each time. **⌘T** keeps the floating address field when enabled.
-- Extensions, Bookmarks, Downloads, Translate, and Orbit are back in the sidebar.
+- Moon briefly shows **New background tab opened** when you open a link behind the current page.
+- Tab lookup, tab groups, session saves, and scroll reporting do less work. Closed tabs release their history and session observers.
+- Composer keyboard handling now checks the event type before reading key-repeat state.
 
 This Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization.

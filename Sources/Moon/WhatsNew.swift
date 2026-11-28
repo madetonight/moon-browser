@@ -140,11 +140,11 @@ enum WhatsNew {
 
     /// Only the current release is shown. Release preparation verifies its version.
     static let notes: [Notes] = [
-        Notes(version: "0.4.21", date: "26 November 2026",
-              headline: "Search or ask ChatGPT from a new tab",
-              new: ["Switch between Search and Ask AI on the home page. Press Return in Ask AI to open your question in ChatGPT."],
-              better: ["The sidebar’s New tab button opens a fresh tab every time. ⌘T still uses the floating address field when enabled."],
-              fixed: ["Extensions, Bookmarks, Downloads, Translate, and Orbit are back in the sidebar."])
+        Notes(version: "0.4.22", date: "28 November 2026",
+              headline: "Know when a link opens in the background",
+              new: ["Moon briefly confirms when you open a link in a background tab."],
+              better: ["Less work when switching tabs, arranging tab groups, and scrolling pages."],
+              fixed: [])
     ]
 }
 

@@ -39,16 +39,18 @@ final class Browser: NSObject, ObservableObject {
     /// what is on screen never disagree.
     @Published private(set) var tabs: [Tab] = [] {
         didSet {
+            tabsByID = Dictionary(tabs.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             arrangeGroupedTabs()
             if !selectedTabIDs.isEmpty {
-                let valid = selectedTabIDs.intersection(Set(tabs.map(\.id)))
+                let valid = selectedTabIDs.filter { tabsByID[$0] != nil }
                 if valid != selectedTabIDs { selectedTabIDs = valid }
             }
-            if let selectionAnchor, !tabs.contains(where: { $0.id == selectionAnchor }) {
+            if let selectionAnchor, tabsByID[selectionAnchor] == nil {
                 self.selectionAnchor = nil
             }
         }
     }
+    private var tabsByID: [Tab.ID: Tab] = [:]
     /// Tabs picked with Command or Shift. The active page remains where it is.
     @Published private(set) var selectedTabIDs: Set<Tab.ID> = []
     private var selectionAnchor: Tab.ID?
@@ -74,11 +76,11 @@ final class Browser: NSObject, ObservableObject {
             invalidateFindPage(retryOnActiveTab: true)
             guard let old = oldValue else { return }
             linkStatus.dismiss()
-            let left = tabs.first { $0.id == old }
+            let left = tabsByID[old]
             left?.touch()
             if prefs.splitView, let pair = splits.first(where: { $0.contains(old) }),
                activeID.map({ !pair.contains($0) }) ?? true,
-               let partner = tabs.first(where: { $0.id == pair.partner(of: old) }) {
+               let partnerID = pair.partner(of: old), let partner = tabsByID[partnerID] {
                 partner.touch()
             }
             // The page to come back to, when the pair is chosen again.
@@ -92,7 +94,7 @@ final class Browser: NSObject, ObservableObject {
             if prefs.splitView, let pair = splits.first(where: { $0.contains(old) }) {
                 if let id = activeID, pair.contains(id) { return }
                 tabSwitcher.cancel()
-                if let first = tabs.first(where: { $0.id == pair.left }) {
+                if let first = tabsByID[pair.left] {
                     tabSwitcher.left(first, alive: Set((tabs + parkedTabs).map(\.id)))
                 }
                 return
@@ -121,8 +123,9 @@ final class Browser: NSObject, ObservableObject {
     }
 
     var displayedTabs: [Tab] {
-        guard prefs.splitView else { return tabs }
-        return tabs.filter { tab in !splits.contains { $0.contains(tab.id) && $0.left != tab.id } }
+        guard prefs.splitView, !splits.isEmpty else { return tabs }
+        let partners = Set(splits.flatMap { $0.tabs.dropFirst() })
+        return tabs.filter { !partners.contains($0.id) }
     }
 
     var visibleTabIDs: Set<Tab.ID> {
@@ -374,7 +377,10 @@ final class Browser: NSObject, ObservableObject {
     /// True between the first ⌘K and letting go of ⌘.
     var cycling = false
 
-    var active: Tab? { tabs.first { $0.id == activeID } }
+    var active: Tab? {
+        guard let activeID else { return nil }
+        return tabsByID[activeID]
+    }
     var fieldShowing: Bool { editing || active?.isBlank ?? true }
 
     /// Typed plus whatever the field is quietly finishing for you.
@@ -1962,6 +1968,8 @@ final class Browser: NSObject, ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + (file == nil ? 1.7 : 4), execute: work)
     }
 
+    private static let backgroundTabAnnouncement = "New background tab opened"
+
     /// The names extensions asked their downloads to be saved under.
     var namedDownloads: [URL: String] = [:]
 
@@ -3051,6 +3059,8 @@ final class Browser: NSObject, ObservableObject {
 
     private func session(_ tabs: [Tab], active id: Tab.ID?, groups: [TabGroup]? = nil, splits: [TabSplit] = []) -> Session.Shape {
         var entries: [Session.Entry] = []
+        let visible = visibleTabIDs
+        let now = Date()
         // A row with nothing in front — a space not yet gone to since a fresh
         // start — stays that way in its file, rather than its first tab (a
         // pin) coming to the front next time.
@@ -3066,7 +3076,7 @@ final class Browser: NSObject, ObservableObject {
                 pinID: tab.pin == nil ? nil : tab.pinID,
                 // A page on screen is being looked at now, not when it was
                 // arrived at: quitting on it is leaving it.
-                touched: visibleTabIDs.contains(tab.id) ? Date() : tab.touched,
+                touched: visible.contains(tab.id) ? now : tab.touched,
                 letGo: tab.pin == nil ? tab.letGo : nil,
                 listed: tab.pin != nil && tab.listed ? true : nil
             ))
@@ -4320,12 +4330,23 @@ final class Browser: NSObject, ObservableObject {
     private func arrangeGroupedTabs(_ on: Bool? = nil) {
         guard on ?? prefs.usesTabGroups else { return }
         let representatives = displayedTabs
-        let pins = representatives.filter { $0.pin != nil }
-        let grouped = tabGroups.flatMap { group in representatives.filter { self.group(of: $0) == group.id } }
-        let ungrouped = representatives.filter { $0.pin == nil && group(of: $0) == nil }
+        let groupIDs = Set(tabGroups.map(\.id))
+        var pins: [Tab] = []
+        var members: [UUID: [Tab]] = [:]
+        var ungrouped: [Tab] = []
+        for tab in representatives {
+            if tab.pin != nil {
+                pins.append(tab)
+            } else if let group = tab.groupID, groupIDs.contains(group) {
+                members[group, default: []].append(tab)
+            } else {
+                ungrouped.append(tab)
+            }
+        }
+        let grouped = tabGroups.flatMap { members[$0.id] ?? [] }
         let order = (pins + grouped + ungrouped).flatMap { tab -> [Tab] in
             guard let pair = split(for: tab), pair.left == tab.id else { return [tab] }
-            return pair.tabs.compactMap { id in tabs.first { $0.id == id } }
+            return pair.tabs.compactMap { tabsByID[$0] }
         }
         // Setting the row runs this again, which then finds nothing to do.
         guard !order.elementsEqual(tabs, by: { $0.id == $1.id }) else { return }
@@ -4599,10 +4620,13 @@ final class Browser: NSObject, ObservableObject {
     /// it is gone to, as a tab brought back from the last session does. A
     /// tab in front always loads, and so does one an extension opens, which
     /// may be waiting on its page.
+    /// `notifyBackgroundOpen`: confirm an explicit user action in this window.
     @discardableResult
-    func open(_ url: URL, foreground: Bool, atEnd: Bool = false, from source: Tab? = nil, mayWait: Bool = false) -> Tab {
+    func open(_ url: URL, foreground: Bool, atEnd: Bool = false, from source: Tab? = nil,
+              mayWait: Bool = false, notifyBackgroundOpen: Bool = false) -> Tab {
         if websitePopup {
-            return tabDestination.open(url, foreground: foreground, atEnd: atEnd, from: source ?? active, mayWait: mayWait)
+            return tabDestination.open(url, foreground: foreground, atEnd: atEnd, from: source ?? active,
+                                       mayWait: mayWait, notifyBackgroundOpen: notifyBackgroundOpen)
         }
         // One of Moon's own pages, from a link, a script or another app:
         // its own tab, one of each (see InternalPages.swift).
@@ -4635,6 +4659,8 @@ final class Browser: NSObject, ObservableObject {
             activeID = tab.id
             editing = false
             typed = ""
+        } else if notifyBackgroundOpen {
+            announce(Self.backgroundTabAnnouncement)
         }
         return tab
     }
@@ -4757,7 +4783,7 @@ final class Browser: NSObject, ObservableObject {
             editing = false
             typed = ""
         } else {
-            open(url, foreground: !behind, from: active, mayWait: behind)
+            open(url, foreground: !behind, from: active, mayWait: behind, notifyBackgroundOpen: true)
         }
     }
 
@@ -4774,7 +4800,7 @@ final class Browser: NSObject, ObservableObject {
             bookmarksOpen = false
         }
         if inNewTab {
-            open(url, foreground: foreground, from: active, mayWait: true)
+            open(url, foreground: foreground, from: active, mayWait: true, notifyBackgroundOpen: true)
         } else {
             openBookmark(url)
         }
@@ -5455,10 +5481,11 @@ final class Browser: NSObject, ObservableObject {
         // A page's title lands a beat after the page itself, and a history
         // entry that only ever holds an address is half a memory.
         // Anywhere a tab lands is worth remembering for next launch.
+        tab.browserObservations.removeAll()
         tab.$address
             .dropFirst()
             .sink { [weak self] _ in self?.rememberSession() }
-            .store(in: &bag)
+            .store(in: &tab.browserObservations)
 
         tab.$title
             .dropFirst()
@@ -5468,7 +5495,7 @@ final class Browser: NSObject, ObservableObject {
                 guard let tab, !tab.shy, tab.translator == nil, let url = tab.address else { return }
                 self?.history.retitle(url, title)
             }
-            .store(in: &bag)
+            .store(in: &tab.browserObservations)
     }
 
     /// Put the cursor back in the field, from wherever asked.
@@ -5887,7 +5914,7 @@ final class Browser: NSObject, ObservableObject {
         } else if aside {
             // Opened behind the page by hand, as a ⌘-clicked link is: it may
             // wait to load (Settings › Tabs › Load background tabs…).
-            open(url, foreground: front, from: active, mayWait: true)
+            open(url, foreground: front, from: active, mayWait: true, notifyBackgroundOpen: true)
         } else {
             (active ?? tabs.first)?.go(to: url)
         }
@@ -6356,6 +6383,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
         if behind {
             if prefs.usesTabGroups, !tab.shy, !tab.bench { tab.groupID = opener.groupID }
             destination.tabs.insert(tab, at: destination.placeForNew())
+            destination.announce(Self.backgroundTabAnnouncement)
         } else {
             destination.tabs.insert(tab, at: destination.placeForFront())
             destination.activeID = tab.id
@@ -6375,13 +6403,16 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
     private func openClicked(_ url: URL, foreground: Bool, from source: Tab?, view: WKWebView?) {
         let opener = view.flatMap { popupTab(for: $0) }
         if let made = opener?.popupGesture.claim(),
-           let tab = Browsers.all.lazy.flatMap(\.tabs).first(where: { $0.id == made }) {
-            if !foreground, activeID == tab.id, let source, tabs.contains(where: { $0.id == source.id }) {
-                activeID = source.id
+           let destination = Browsers.all.first(where: { $0.tabsByID[made] != nil }) {
+            if !foreground {
+                if destination === self, activeID == made, let source, tabsByID[source.id] != nil {
+                    activeID = source.id
+                }
+                if destination.activeID != made { destination.announce(Self.backgroundTabAnnouncement) }
             }
             return
         }
-        open(url, foreground: foreground, from: source, mayWait: true)
+        open(url, foreground: foreground, from: source, mayWait: true, notifyBackgroundOpen: true)
     }
 
     /// Anything the window can't show is something to keep instead.
@@ -6961,7 +6992,9 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
     }
 
     func tab(for webView: WKWebView) -> Tab? {
-        tabs.first { $0.built === webView }
+        guard let tab = (webView as? PageView)?.owner,
+              tabsByID[tab.id] === tab, tab.built === webView else { return nil }
+        return tab
     }
 
     /// A small window's tab (see Little.swift). This browser looks after its
@@ -6984,7 +7017,9 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
     /// still loading when you went to another space finishes there, and
     /// still goes into History with its icon.
     func anyTab(for webView: WKWebView) -> Tab? {
-        tab(for: webView) ?? parkedTabs.first { $0.built === webView }
+        if let tab = tab(for: webView) { return tab }
+        guard let tab = (webView as? PageView)?.owner, tab.built === webView else { return nil }
+        return parked.values.contains { $0.tabs.contains { $0 === tab } } ? tab : nil
     }
 }
 

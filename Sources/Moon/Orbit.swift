@@ -57,15 +57,20 @@ import UniformTypeIdentifiers
 
     private func sample() {
         var site: OrbitLedger.Site?
-        let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: UInt32.max)!)
         if enabled, NSApp.isActive,
            let browser = Browsers.browser(for: NSApp.keyWindow), !browser.isPopup, !browser.welcoming,
-           let tab = browser.active, tab.page == nil, !tab.asleep,
-           idle < 180 || (tab.noisy && !tab.muted) {
+           let tab = browser.active, tab.page == nil, !tab.asleep, !tab.shy,
+           (tab.noisy && !tab.muted) ||
+            CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: UInt32.max)!) < 180 {
             site = OrbitLedger.Site(profile: browser.profileID, url: tab.pageAddress, privateTab: tab.shy, audible: tab.noisy && !tab.muted)
         }
-        heartbeat.sample(at: Date(), site: site, into: &ledger)
-        if let site { OrbitEngine.shared.heartbeat(site) } else { OrbitEngine.shared.pause() }
+        if let site {
+            heartbeat.sample(at: Date(), site: site, into: &ledger)
+            OrbitEngine.shared.heartbeat(site)
+        } else {
+            heartbeat.reset()
+            OrbitEngine.shared.pause()
+        }
         if Date().timeIntervalSince(lastSave) >= 60 { persist() }
     }
 

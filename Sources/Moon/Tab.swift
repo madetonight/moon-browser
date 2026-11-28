@@ -283,6 +283,7 @@ final class Tab: ObservableObject, Identifiable {
     /// The web view if there is one yet, for the callers that must not be
     /// the reason there is.
     private(set) var built: PageView?
+    var browserObservations: Set<AnyCancellable> = []
     private var configuration: WKWebViewConfiguration
     let extensionReturn = ExtensionReturnNavigation()
     let navigationLifecycle = NavigationLifecycle()
@@ -868,6 +869,7 @@ final class Tab: ObservableObject, Identifiable {
         FrameRate.apply(to: configuration.preferences)
         ClickIDs.apply(to: configuration.preferences, shy: shy)
         let web = PageView(frame: .zero, configuration: configuration)
+        web.owner = self
         // The trackpad pinch is WebKit's own: it magnifies what is on screen
         // and lets you move around inside it, the way pinching does everywhere
         // else on a Mac. ⌘+ and ⌘- are the other thing — they lay the page out
@@ -2085,6 +2087,7 @@ final class MiddleRelay: NSObject, WKScriptMessageHandler {
 
 /// A web view that reads the two-finger swipe for itself.
 final class PageView: WKWebView {
+    weak var owner: Tab?
     var forceLink: URL?
     var forceLinkFrame: WKFrameInfo?
     var suppressedForceLink: (url: URL, until: Date)?
@@ -2805,11 +2808,18 @@ final class ScrollRelay: NSObject, WKScriptMessageHandler {
     static let script = """
     (function () {
       var waiting = false;
+      var lastY, lastCeiling, lastScreens;
       function tell() {
         var root = document.documentElement;
         var y = window.scrollY || root.scrollTop || 0;
-        var ceiling = Math.max(1, (root.scrollHeight || 0) - window.innerHeight);
-        var screens = (root.scrollHeight || 0) / Math.max(1, window.innerHeight);
+        var height = root.scrollHeight || 0;
+        var viewport = window.innerHeight;
+        var ceiling = Math.max(1, height - viewport);
+        var screens = height / Math.max(1, viewport);
+        if (y === lastY && ceiling === lastCeiling && screens === lastScreens) return;
+        lastY = y;
+        lastCeiling = ceiling;
+        lastScreens = screens;
         window.webkit.messageHandlers.\(name).postMessage({ y: y, max: ceiling, screens: screens });
       }
       window.addEventListener('scroll', function () {

@@ -166,8 +166,11 @@ final class History: ObservableObject {
 
     private func remember(_ visit: Visit, url: URL? = nil) {
         guard let page = url ?? URL(string: visit.url) else { return }
-        let text = History.pageText(for: page)
-        pageText[visit.key] = text
+        rememberText(History.pageText(for: page), for: visit.key)
+    }
+
+    private func rememberText(_ text: PageText, for key: String) {
+        pageText[key] = text
         if !text.host.isEmpty { visitedHosts.insert(text.host) }
     }
 
@@ -195,7 +198,10 @@ final class History: ObservableObject {
         guard History.isWeb(url), let url = History.kept(url) else { return }
         let key = History.identity(for: url)
         guard !key.isEmpty else { return }
-        let text = History.pageText(for: url)
+        let absolute = url.absoluteString
+        let old = visits[key]
+        let cached = old?.url == absolute ? pageText[key] : nil
+        let text = cached ?? History.pageText(for: url)
 
         // Reading a deep page is also, in the way that matters here, another
         // visit to the site. Without this, typing three letters offers the
@@ -209,25 +215,25 @@ final class History: ObservableObject {
             home.count = min(History.mostVisits, home.count + 1)
             home.last = Date()
             visits[root] = home
-            remember(home, url: homeURL)
+            if pageText[root] == nil { remember(home, url: homeURL) }
         }
 
-        if var seen = visits[key] {
+        if var seen = old {
             seen.count = min(History.mostVisits, seen.count + 1)
             seen.last = Date()
-            seen.url = url.absoluteString
+            seen.url = absolute
             if !title.isEmpty { seen.title = title }
             visits[key] = seen
         } else {
             visits[key] = Visit(
-                url: url.absoluteString,
+                url: absolute,
                 key: key,
                 title: title,
                 count: 1,
                 last: Date()
             )
         }
-        if let seen = visits[key] { remember(seen, url: url) }
+        if cached == nil { rememberText(text, for: key) }
         save()
     }
 
