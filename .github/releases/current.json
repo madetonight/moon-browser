@@ -1,22 +1,22 @@
 {
   "repository": "madetonight/moon-browser",
-  "tag": "v0.4.22-beta",
-  "build": "2026112801",
-  "title": "Moon 0.4.22 beta",
+  "tag": "v0.4.23-beta",
+  "build": "2026112802",
+  "title": "Moon 0.4.23 beta",
   "keep_latest_only": true,
   "assets": [
     {
-      "name": "Moon-0.4.22-arm64.dmg",
-      "size": 5810168,
-      "sha256": "718804452e582d11545038ea9e0c4290f2a56fa70fa125623515c94aeb8b55bf",
-      "blob": "10850e79f0cb73856fd0d438e5e3a860e7b7cb60"
+      "name": "Moon-0.4.23-arm64.dmg",
+      "size": 5330206,
+      "sha256": "656f13986f7212d3a4c14b8c426c1ecfe0e1b4e2208fe19442eea24f4d7acef0",
+      "blob": "7961113389c39fd618f6009910c0a3d09b7770a0"
     }
   ],
   "feed": {
     "name": "appcast.xml",
-    "size": 1975,
-    "sha256": "5777b4ed18ac8088229efdc70236bc7f0e7e7e8cef8dfb7bc140c1b0836ebbf7",
-    "blob": "dc4660c3c3d1d1e977f300701167280c2db4d7af"
+    "size": 1927,
+    "sha256": "82a32cfdc4a9dd39427776d7ce9802ae8417962c69e87f501c5aa556a1ef67f2",
+    "blob": "9149bf413483394ef718073a7ff964aa688b0baa"
   },
-  "notes": "# Moon 0.4.22 beta\n\n- Moon briefly shows **New background tab opened** when you open a link behind the current page.\n- Tab lookup, tab groups, session saves, and scroll reporting do less work. Closed tabs release their history and session observers.\n- Composer keyboard handling now checks the event type before reading key-repeat state.\n\nThis Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization.\n"
+  "notes": "# Moon 0.4.23 beta\n\n- Open **Settings → Profiles** to create, rename, and personalize profiles.\n- Use the sidebar avatar to switch profiles or open the profile manager. The avatar is visible in regular windows even with one profile.\n- **⌘P** opens New Profile. **⌥⌘P** opens Print.\n\nThis Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization.\n"
 }

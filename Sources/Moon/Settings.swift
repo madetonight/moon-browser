@@ -35,7 +35,7 @@ struct SettingsPanel: View {
     @MainActor static var arcBefore: Preferences.ArcSetup?
 
     enum Page: String, CaseIterable, Identifiable {
-        case general, appearance, tabs, browsing, spaces, passwords, privacy, ai, extensions, keyboard, about
+        case general, appearance, tabs, browsing, spaces, profiles, passwords, privacy, ai, extensions, keyboard, about
         var id: String { rawValue }
         var title: String {
             switch self {
@@ -44,6 +44,7 @@ struct SettingsPanel: View {
             case .tabs: return "Tabs"
             case .browsing: return "Browsing"
             case .spaces: return "Spaces & Pins"
+            case .profiles: return "Profiles"
             case .passwords: return "Passwords"
             case .privacy: return "Privacy"
             case .ai: return "AI"
@@ -59,6 +60,7 @@ struct SettingsPanel: View {
             case .tabs: return "square.on.square"
             case .browsing: return "globe"
             case .spaces: return "square.stack"
+            case .profiles: return "person.crop.circle"
             case .passwords: return "key"
             case .privacy: return "hand.raised"
             case .ai: return "sparkles"
@@ -80,7 +82,7 @@ struct SettingsPanel: View {
         /// The rail's three blocks: the browser, your data and tools, About.
         static var blocks: [[Page]] {
             [[.general, .appearance, .tabs, .browsing, .spaces],
-             [.passwords, .privacy] + (AI.shipped ? [.ai] : []) + [.extensions, .keyboard],
+             [.profiles, .passwords, .privacy] + (AI.shipped ? [.ai] : []) + [.extensions, .keyboard],
              [.about]]
         }
     }
@@ -456,6 +458,7 @@ struct SettingsPanel: View {
         case .tabs: tabsControl(item.id)
         case .browsing: browsingControl(item.id)
         case .spaces: spacesControl(item.id)
+        case .profiles: Pill("New Profile…") { ProfileMenu.askNew(in: browser) }
         case .passwords, .privacy: keptControl(item.id)
         case .keyboard, .about: otherControl(item.id)
         default: EmptyView()
@@ -641,7 +644,6 @@ struct SettingsPanel: View {
                 .disabled(!arcHere)
                 .opacity(arcHere ? 1 : 0.4)
         case "spaces": Switch(on: $prefs.usesSpaces)
-        case "profiles": Pill("New Profile…") { ProfileMenu.askNew() }
         case "pins.keep": Switch(on: $prefs.pinsKeepSite)
         case "pins.list": Switch(on: $prefs.listsPins)
         case "newtab.floating": Switch(on: $prefs.floatingNewTab)
@@ -755,8 +757,7 @@ struct SettingsPanel: View {
                 .padding(.leading, SettingsPanel.textInset - 14)
         case "profiles":
             if !searched {
-                ProfileList(browser: browser)
-                    .padding(.leading, SettingsPanel.textInset - 14)
+                ProfileList(currentID: browser.profileID)
             }
         case "pages.120":
             if !searched, PageTranslator.available, !prefs.translateAlways.isEmpty {

@@ -30,6 +30,10 @@ final class ProfilesTests: XCTestCase {
         PinDef(id: UUID(), letter: letter, home: "https://\(letter.lowercased()).example/", title: letter)
     }
 
+    private func deleteFixture(_ id: UUID) {
+        Profiles.shared.delete(id, eraseWebsiteStore: { _, _ in })
+    }
+
     func testSharedPinsKeepEachProfileApartAndPersonalWhereItWas() throws {
         let other = UUID()
         let mine = [def("A")], theirs = [def("B")]
@@ -60,7 +64,7 @@ final class ProfilesTests: XCTestCase {
 
     func testANewProfileHasItsOwnSpacesHistoryAndBookmarks() throws {
         let made = Profiles.shared.add(named: "Raycast")
-        defer { Profiles.shared.delete(made.id) }
+        defer { deleteFixture(made.id) }
         XCTAssertTrue(Profiles.shared.several)
         let theirs = Spaces.read(profile: made.id)
         XCTAssertEqual(theirs.map(\.id), [made.home])
@@ -81,7 +85,7 @@ final class ProfilesTests: XCTestCase {
         let url = try XCTUnwrap(URL(string: "https://gone.example/"))
         Profiles.history(made.id).record(url, title: "Gone")
         Profiles.history(made.id).settle()
-        Profiles.shared.delete(made.id)
+        deleteFixture(made.id)
         Disk.drain()
         // The save waits a moment (History.save); it must not bring the file back.
         let pause = expectation(description: "save window")
@@ -92,5 +96,30 @@ final class ProfilesTests: XCTestCase {
         XCTAssertTrue(Spaces.read(profile: made.id).isEmpty)
         XCTAssertFalse(FileManager.default.fileExists(atPath: Store.file("history-\(made.id.uuidString).json").path))
         XCTAssertFalse(Profiles.history(made.id).everything().contains { $0.url == url }, "a deleted profile's history is not read back")
+    }
+
+    func testProfileEditsPersistWithoutChangingItsIdentity() throws {
+        let legacy = try JSONSerialization.data(withJSONObject: [
+            "id": Profile.personalID.uuidString,
+            "name": "Personal",
+            "home": Space.firstID.uuidString,
+        ])
+        XCTAssertEqual(try JSONDecoder().decode(Profile.self, from: legacy).avatarAccent, .graphite)
+
+        let profiles = Profiles.shared
+        let work = profiles.add(named: "Work")
+        defer { deleteFixture(work.id) }
+        profiles.rename(work.id, to: " Studio ")
+        profiles.setAccent(.violet, for: work.id)
+        let saved = try XCTUnwrap(Profiles.read().first { $0.id == work.id })
+        XCTAssertEqual(saved.name, "Studio")
+        XCTAssertEqual(saved.home, work.home)
+        XCTAssertEqual(saved.avatarAccent, .violet)
+        XCTAssertEqual(Spaces.profile(of: saved.home), saved.id)
+    }
+
+    func testProfileAndPrintDefaultsHaveSeparateShortcuts() {
+        XCTAssertEqual(Command.named("file.newProfile")?.defaultKey, KeyCombo("p"))
+        XCTAssertEqual(Command.named("file.print")?.defaultKey, KeyCombo("p", option: true))
     }
 }

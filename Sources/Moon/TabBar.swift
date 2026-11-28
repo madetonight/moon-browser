@@ -48,8 +48,8 @@ struct TabBar: View {
                     // The space on screen, first, when there are spaces.
                     // Above the tabs, for the name it shows over them a moment
                     // after a switch.
-                    // The profile, once there is more than one (see Profiles.swift).
-                    if Profiles.shared.several { ProfileBadge(browser: browser) }
+                    // The active profile and profile actions (see Profiles.swift).
+                    if browser.showsProfileBadge { ProfileBadge(browser: browser) }
                     if browser.prefs.usesSpaces && browser.spaces.count > 1 { SpaceDot(browser: browser).zIndex(1) }
 
                     // The tabs, in a run of their own. While they fit, it is
@@ -422,7 +422,10 @@ struct TabBar: View {
     }
 
     /// What the space's dot takes before the tabs, when there are spaces.
-    private var dot: CGFloat { browser.prefs.usesSpaces && browser.spaces.count > 1 ? SpaceDot.width + Metrics.tabGap : 0 }
+    private var dot: CGFloat {
+        let space = browser.prefs.usesSpaces && browser.spaces.count > 1 ? SpaceDot.width + Metrics.tabGap : 0
+        return space + (browser.showsProfileBadge ? 26 + Metrics.tabGap : 0)
+    }
 
     /// Every loose tab is the same width, so the cross is always in the same
     /// place. Past a dozen or so they start giving ground; too narrow for a

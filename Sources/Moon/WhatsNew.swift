@@ -140,10 +140,10 @@ enum WhatsNew {
 
     /// Only the current release is shown. Release preparation verifies its version.
     static let notes: [Notes] = [
-        Notes(version: "0.4.22", date: "28 November 2026",
-              headline: "Know when a link opens in the background",
-              new: ["Moon briefly confirms when you open a link in a background tab."],
-              better: ["Less work when switching tabs, arranging tab groups, and scrolling pages."],
+        Notes(version: "0.4.23", date: "28 November 2026",
+              headline: "A home for your profiles",
+              new: ["Manage profiles in Settings, switch from the sidebar avatar, or press ⌘P to create one."],
+              better: ["Print is available from File or with ⌥⌘P."],
               fixed: [])
     ]
 }

@@ -160,6 +160,7 @@ struct Command: Identifiable {
         Command("app.passwords", "Passwords…", .app, KeyCombo("l", option: true)) { $0.managing = true },
 
         Command("file.newWindow", "New Window", .file, KeyCombo("n")) { _ in Browsers.newWindow() },
+        Command("file.newProfile", "New Profile…", .file, KeyCombo("p")) { ProfileMenu.askNew(in: $0) },
         Command("file.newTab", "New Tab", .file, KeyCombo("t")) { $0.launch() },
         Command("file.newPrivateTab", "New Ghost Window", .file, KeyCombo("n", shift: true)) { _ in Browsers.newGhostWindow() },
         Command("file.ghostPanic", "Close All Ghost Browsing", .file, KeyCombo("h", option: true, control: true)) { _ in Browsers.ghostPanic() },
@@ -170,7 +171,7 @@ struct Command: Identifiable {
         Command("file.import", "Bring Things Over…", .file, nil) { $0.bringingIn = "" },
         Command("file.share", "Share…", .file, nil) { $0.share() },
         Command("file.exportPDF", "Export as PDF…", .file, nil) { $0.exportPDF() },
-        Command("file.print", "Print…", .file, KeyCombo("p")) { $0.printPage() },
+        Command("file.print", "Print…", .file, KeyCombo("p", option: true)) { $0.printPage() },
 
         Command("edit.find", "Find on Page…", .edit, KeyCombo("f")) { $0.openFind() },
         Command("edit.nebula", "Talk to Nebula…", .edit,

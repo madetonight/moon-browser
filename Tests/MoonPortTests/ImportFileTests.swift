@@ -396,7 +396,7 @@ final class ImportFileTests: XCTestCase {
             }
             // The profile Arc's second one became, and everything in it.
             for profile in Profiles.shared.list where !previousProfiles.contains(profile.id) {
-                Profiles.shared.delete(profile.id)
+                Profiles.shared.delete(profile.id, eraseWebsiteStore: { _, _ in })
             }
             browser.spaces = previousSpaces
             Spaces.write(previousSpaces, profile: browser.profileID)

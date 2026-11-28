@@ -12,8 +12,8 @@ import WebKit
 //
 // There is always one, "Personal": everything there was before profiles,
 // left where it was — the same store, files and spaces — so nobody's data
-// moves. Until a second one is made in Settings › Tabs › Profiles, nothing
-// about profiles shows anywhere.
+// moves. Settings › Profiles manages the profiles, and the tab strip or
+// sidebar header offers a switcher in regular browsing windows.
 //
 // Shared by every profile, on purpose: the settings, the extensions (one
 // WKWebExtensionController for the app; one per profile would run each
@@ -27,6 +27,25 @@ struct Profile: Codable, Identifiable, Equatable {
     /// Its first space, which can't be deleted while the profile lives:
     /// what a window of the profile shows with spaces off.
     var home: UUID
+    var accent: Accent? = nil
+
+    enum Accent: String, CaseIterable, Codable {
+        case graphite, blue, violet, teal, rose, orange
+
+        var label: String { rawValue.capitalized }
+        var color: Color {
+            switch self {
+            case .graphite: Palette.muted
+            case .blue: Color(nsColor: .systemBlue)
+            case .violet: Color(nsColor: .systemPurple)
+            case .teal: Color(nsColor: .systemTeal)
+            case .rose: Color(nsColor: .systemPink)
+            case .orange: Color(nsColor: .systemOrange)
+            }
+        }
+    }
+
+    var avatarAccent: Accent { accent ?? .graphite }
 
     static let personalID = UUID(uuidString: "00000000-0000-0000-0000-0000000000A1") ?? UUID()
     var isPersonal: Bool { id == Profile.personalID }
@@ -42,7 +61,7 @@ final class Profiles: ObservableObject {
 
     private init() { list = Profiles.read() }
 
-    /// More than one: only then does anything about profiles show.
+    /// More than one profile exists.
     var several: Bool { list.count > 1 }
 
     func profile(_ id: UUID) -> Profile { list.first { $0.id == id } ?? .personal }
@@ -53,7 +72,9 @@ final class Profiles: ObservableObject {
 
     nonisolated static func read() -> [Profile] {
         let saved = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([Profile].self, from: $0) } ?? []
-        let personal = saved.first(where: \.isPersonal).map { Profile(id: Profile.personalID, name: $0.name, home: Space.firstID) } ?? .personal
+        let personal = saved.first(where: \.isPersonal).map {
+            Profile(id: Profile.personalID, name: $0.name, home: Space.firstID, accent: $0.accent)
+        } ?? .personal
         return [personal] + saved.filter { !$0.isPersonal }
     }
 
@@ -120,7 +141,9 @@ final class Profiles: ObservableObject {
         var space = home ?? Space(id: UUID(), name: name, colour: 0, icon: "house")
         space.profile = id
         space.sharesSignIns = true
-        let made = Profile(id: id, name: name, home: space.id)
+        let colors = Profile.Accent.allCases.dropFirst()
+        let accent = colors[colors.index(colors.startIndex, offsetBy: (list.count - 1) % colors.count)]
+        let made = Profile(id: id, name: name, home: space.id, accent: accent)
         list.append(made)
         write()
         Spaces.write(Spaces.read() + [space])
@@ -134,15 +157,25 @@ final class Profiles: ObservableObject {
         write()
     }
 
+    func setAccent(_ accent: Profile.Accent, for id: UUID) {
+        guard let at = list.firstIndex(where: { $0.id == id }) else { return }
+        let value = accent == .graphite ? nil : accent
+        guard list[at].accent != value else { return }
+        list[at].accent = value
+        write()
+    }
+
     /// A profile and all it holds, gone: its windows close, its spaces go
     /// with their tabs and pins, and its cookies, sign-ins, site data,
     /// history and bookmarks are erased from this Mac. Personal stays.
-    func delete(_ id: UUID) {
+    func delete(_ id: UUID, eraseWebsiteStore: @MainActor (WKWebsiteDataStore?, UUID) -> Void = {
+        Spaces.eraseStore($0, id: $1)
+    }) {
         guard id != Profile.personalID, list.contains(where: { $0.id == id }) else { return }
         // Never left without a window: one of Personal's first, if no other
         // profile has one open.
         if Browsers.all.contains(where: { $0.profileID == id && $0.isOpen }),
-           !Browsers.all.contains(where: { $0.profileID != id && $0.isOpen && !$0.isPopup }) {
+           !Browsers.all.contains(where: { $0.profileID != id && $0.isOpen && !$0.isPopup && !$0.ghostWindow }) {
             Browsers.open(profile: Profile.personalID)
         }
         for browser in Browsers.all where browser.profileID == id { Browsers.discard(browser) }
@@ -156,7 +189,7 @@ final class Profiles: ObservableObject {
             if space.sharesSignIns != true { Spaces.erase(space.id) }
         }
         Pins.forgetShared(of: id)
-        Spaces.eraseStore(Profiles.stores.removeValue(forKey: id), id: id)
+        eraseWebsiteStore(Profiles.stores.removeValue(forKey: id), id)
         Profiles.histories.removeValue(forKey: id)?.retire()
         Profiles.bookmarkLists.removeValue(forKey: id)?.retire()
         Orbit.shared.clear(profile: id)
@@ -179,7 +212,12 @@ extension Browsers {
     /// profile's own files when no window of it is open.
     @discardableResult
     static func open(profile id: UUID) -> Browser {
-        if let open = all.last(where: { $0.profileID == id && $0.isOpen && !$0.isPopup }) {
+        func matches(_ browser: Browser) -> Bool {
+            browser.profileID == id && browser.isOpen && !browser.isPopup && !browser.ghostWindow
+        }
+        let ordered = NSApp.orderedWindows.lazy.compactMap { Browsers.browser(for: $0) }
+        if let open = ordered.first(where: matches) ?? all.last(where: matches) {
+            if open.window?.isMiniaturized == true { open.window?.deminiaturize(nil) }
             show(open)
             return open
         }
@@ -194,24 +232,34 @@ extension Browsers {
 
 // MARK: - the switcher
 
-/// The profile this window is in, as a letter in a circle: beside the
-/// space's icon, only once there is more than one profile. A click opens
-/// the list; choosing another brings its window, as in Chrome.
+extension Browser {
+    var showsProfileBadge: Bool { !ghostWindow && !isPopup }
+}
+
+/// The profile of this window. Choosing another profile brings its window forward.
 struct ProfileBadge: View {
-    @ObservedObject var browser: Browser
-    @ObservedObject var profiles = Profiles.shared
+    let browser: Browser
+    var showsName = false
+    @ObservedObject private var profiles = Profiles.shared
     @State private var hovering = false
 
-    private var name: String { profiles.profile(browser.profileID).name }
-
     var body: some View {
+        let profile = profiles.profile(browser.profileID)
         Button { ProfileMenu.show(for: browser) } label: {
-            Text(String(name.prefix(1)).uppercased())
-                .font(.system(size: 10.5, weight: .semibold))
-                .foregroundStyle(hovering ? Palette.ink : Palette.muted)
-                .frame(width: 17, height: 17)
-                .background(Circle().strokeBorder(hovering ? Palette.ink.opacity(0.5) : Palette.muted.opacity(0.6), lineWidth: 1.2))
-                .frame(width: 26, height: 26)
+            HStack(spacing: 6) {
+                ProfileAvatar(profile: profile, size: 19)
+                if showsName {
+                    Text(profile.name)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(Palette.ink)
+                        .lineLimit(1)
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 8, weight: .semibold))
+                        .foregroundStyle(Palette.muted)
+                }
+            }
+                .padding(.horizontal, showsName ? 6 : 0)
+                .frame(minWidth: 26, minHeight: 26)
                 .background(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .fill(hovering ? Palette.hover : .clear)
@@ -220,27 +268,46 @@ struct ProfileBadge: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help("Profile: \(name)")
-        .accessibilityLabel("Profile \(name)")
+        .help("Switch profiles")
+        .accessibilityLabel("Switch profiles")
+        .accessibilityValue(profile.name)
+        .accessibilityIdentifier("profile.switcher")
         .animation(Motion.quick, value: hovering)
     }
 }
 
-/// The badge's menu: every profile, this window's checked, then New Profile….
+private struct ProfileAvatar: View {
+    let profile: Profile
+    let size: CGFloat
+
+    var body: some View {
+        let color = profile.avatarAccent.color
+        Text(String(profile.name.prefix(1)).uppercased())
+            .font(.system(size: size * 0.52, weight: .semibold))
+            .foregroundStyle(Palette.ink)
+            .frame(width: size, height: size)
+            .background(color.opacity(0.20), in: Circle())
+            .overlay(Circle().strokeBorder(color.opacity(0.48), lineWidth: 1))
+            .accessibilityHidden(true)
+    }
+}
+
 @MainActor
 enum ProfileMenu {
-    private final class Action: NSObject {
+    private final class ActionItem: NSMenuItem {
         let run: () -> Void
-        init(_ run: @escaping () -> Void) { self.run = run }
+        init(_ title: String, run: @escaping () -> Void) {
+            self.run = run
+            super.init(title: title, action: nil, keyEquivalent: "")
+            target = self
+            action = #selector(fire)
+        }
+        required init(coder: NSCoder) { fatalError("init(coder:) is unavailable") }
         @objc func fire() { run() }
     }
-    private static var actions: [Action] = []
 
     private static func item(_ title: String, checked: Bool = false, _ run: @escaping () -> Void) -> NSMenuItem {
-        let action = Action(run)
-        actions.append(action)
-        let item = NSMenuItem(title: title, action: #selector(Action.fire), keyEquivalent: "")
-        item.target = action
+        let item = ActionItem(title, run: run)
         item.state = checked ? .on : .off
         return item
     }
@@ -249,26 +316,37 @@ enum ProfileMenu {
     static func items(for browser: Browser) -> [NSMenuItem] {
         var items: [NSMenuItem] = []
         for profile in Profiles.shared.list {
-            items.append(item(profile.name, checked: profile.id == browser.profileID) {
-                if profile.id != browser.profileID { Browsers.open(profile: profile.id) }
+            let current = profile.id == browser.profileID
+            items.append(item(profile.name, checked: current) {
+                if !current { Browsers.open(profile: profile.id) }
             })
         }
         items.append(.separator())
-        items.append(item("New Profile…") { askNew() })
+        items.append(item("Manage Profiles…") { [weak browser] in
+            if let browser { manage(in: browser) }
+        })
+        items.append(item("New Profile…") { [weak browser] in
+            if let browser { askNew(in: browser) }
+        })
         return items
     }
 
     static func show(for browser: Browser) {
-        actions = []
         let menu = NSMenu()
         for entry in items(for: browser) { menu.addItem(entry) }
         menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
     }
 
+    static func manage(in browser: Browser) {
+        let destination = browser.isPopup || browser.ghostWindow ? Browsers.open(profile: Profile.personalID) : browser
+        destination.show(InternalPage(.settings, SettingsPanel.Page.profiles.rawValue))
+    }
+
     /// Its name, then a window of its own.
-    static func askNew() {
+    static func askNew(in browser: Browser) {
+        guard browser.window?.attachedSheet == nil else { return }
         Ask.name("New Profile", detail: "A separate set of spaces with its own sign-ins, history and bookmarks, in a window of its own.",
-                 placeholder: "Work", confirm: "Create") { name in
+                 placeholder: "Work", confirm: "Create", window: browser.window) { name in
             let made = Profiles.shared.add(named: name)
             Browsers.open(profile: made.id)
         }
@@ -277,68 +355,76 @@ enum ProfileMenu {
 
 // MARK: - Settings
 
-/// Settings › Spaces & Pins: once there is more than one profile, each
-/// with its spaces, Open, Rename… and Delete…, under the Profiles row.
 struct ProfileList: View {
-    @ObservedObject var browser: Browser
-    @ObservedObject var profiles = Profiles.shared
+    let currentID: UUID
+    @ObservedObject private var profiles = Profiles.shared
 
     var body: some View {
-        if profiles.several {
-            ForEach(profiles.list) { profile in
-                Rule()
-                ProfilesSettings.Row(profile: profile, current: profile.id == browser.profileID,
-                                     spaces: profiles.spaces(of: profile.id).map(\.name))
-            }
+        ForEach(profiles.list) { profile in
+            Rule(inset: 14)
+            ProfileRow(profile: profile, current: profile.id == currentID)
         }
     }
 }
 
-/// Profiles in a card of its own: New Profile…, and once there is more
-/// than one, each with its spaces, Rename… and Delete….
-struct ProfilesSettings: View {
-    @ObservedObject var browser: Browser
-    @ObservedObject var profiles = Profiles.shared
+private struct ProfileRow: View {
+    let profile: Profile
+    let current: Bool
 
     var body: some View {
-        Card {
-            Line("Profiles", "Separate sets of spaces, each with its own sign-ins, history and bookmarks, in windows of their own. Extensions, passwords and settings are shared.") {
-                Pill("New Profile…") { ProfileMenu.askNew() }
-            }
-            if profiles.several {
-                ForEach(profiles.list) { profile in
-                    Rule()
-                    Row(profile: profile, current: profile.id == browser.profileID, spaces: profiles.spaces(of: profile.id).map(\.name))
+        HStack(spacing: 10) {
+            ProfileAvatar(profile: profile, size: 28)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(profile.name).font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Palette.ink)
+                    .lineLimit(1)
+                if current {
+                    Text("Current profile").font(.system(size: 11))
+                        .foregroundStyle(Palette.muted)
                 }
             }
-        }
-    }
-
-    struct Row: View {
-        let profile: Profile
-        let current: Bool
-        let spaces: [String]
-
-        var body: some View {
-            Line(profile.name + (current ? " — this window" : ""), spaces.joined(separator: ", ")) {
-                HStack(spacing: 6) {
-                    if !current { Pill("Open") { Browsers.open(profile: profile.id) } }
-                    Pill("Rename…") {
-                        Ask.name("Rename Profile", placeholder: profile.name, initial: profile.name, confirm: "Rename") {
-                            Profiles.shared.rename(profile.id, to: $0)
-                        }
+            Spacer(minLength: 4)
+            if !current {
+                Pill("Switch") { Browsers.open(profile: profile.id) }
+                    .accessibilityLabel("Switch to \(profile.name)")
+            }
+            Menu {
+                Button("Rename…") {
+                    Ask.name("Rename Profile", placeholder: profile.name, initial: profile.name, confirm: "Rename") {
+                        Profiles.shared.rename(profile.id, to: $0)
                     }
-                    if !profile.isPersonal {
-                        Pill("Delete…", tint: .red) {
-                            Ask.sure("Delete “\(profile.name)”?",
-                                     detail: "Its windows close, its spaces go with their tabs and pins, and its cookies, sign-ins, history and bookmarks are erased from this Mac.",
-                                     confirm: "Delete", returnCancels: true) {
-                                Profiles.shared.delete(profile.id)
-                            }
+                }
+                Menu("Avatar Color") {
+                    ForEach(Profile.Accent.allCases, id: \.self) { accent in
+                        Button {
+                            Profiles.shared.setAccent(accent, for: profile.id)
+                        } label: {
+                            if profile.avatarAccent == accent { Label(accent.label, systemImage: "checkmark") }
+                            else { Text(accent.label) }
                         }
                     }
                 }
+                if !profile.isPersonal {
+                    Divider()
+                    Button("Delete Profile…", role: .destructive) {
+                        Ask.sure("Delete “\(profile.name)”?",
+                                 detail: "Its windows close, and its tabs, site data, history and bookmarks are erased from this Mac.",
+                                 confirm: "Delete", returnCancels: true) {
+                            Profiles.shared.delete(profile.id)
+                        }
+                    }
+                }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 13, weight: .semibold))
+                    .frame(width: 22, height: 26)
             }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .accessibilityLabel("Edit \(profile.name)")
         }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
     }
 }

@@ -664,7 +664,8 @@ enum Ask {
 
     /// `empty`: an empty name is an answer too (a bookmark's, see
     /// Bookmarks.askRename); otherwise it is taken as no answer.
-    static func name(_ title: String, detail: String? = nil, placeholder: String, initial: String = "", confirm: String, empty: Bool = false, then: @escaping (String) -> Void) {
+    static func name(_ title: String, detail: String? = nil, placeholder: String, initial: String = "", confirm: String,
+                     empty: Bool = false, window: NSWindow? = nil, then: @escaping (String) -> Void) {
         let alert = NSAlert()
         alert.messageText = title
         if let detail { alert.informativeText = detail }
@@ -675,7 +676,7 @@ enum Ask {
         alert.addButton(withTitle: confirm)
         alert.addButton(withTitle: "Cancel")
         alert.window.initialFirstResponder = field
-        show(alert) { ok in
+        show(alert, in: window) { ok in
             let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
             if ok, empty || !name.isEmpty { then(name) }
         }
@@ -725,8 +726,8 @@ enum Ask {
         }
     }
 
-    private static func show(_ alert: NSAlert, _ done: @escaping (Bool) -> Void) {
-        guard let window = Links.window else {
+    private static func show(_ alert: NSAlert, in parent: NSWindow? = nil, _ done: @escaping (Bool) -> Void) {
+        guard let window = parent ?? Links.window else {
             done(alert.runModal() == .alertFirstButtonReturn)
             return
         }

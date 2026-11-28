@@ -60,13 +60,19 @@ struct SideBar: View {
     private var lightsBand: CGFloat { browser.fullScreen ? 8 : Metrics.iconLights }
     /// What sits above the pins: the lights' band, and with icons only the
     /// three doors under it.
-    private var top: CGFloat { icons ? lightsBand + Metrics.helmDoors + 8 : Metrics.strip }
+    private var top: CGFloat {
+        (icons ? lightsBand + Metrics.helmDoors + 8 : Metrics.strip) + (profileBelow ? 30 : 0)
+    }
     private var innerEdge: Alignment { onRight ? .leading : .trailing }
     private var roundedSurface: Bool { browser.folded }
     private var surfaceInsets: EdgeInsets {
         roundedSurface ? SidebarSurface.insets(onRight: onRight) : EdgeInsets()
     }
     private var pageWidth: CGFloat { prefs.columnWidth - surfaceInsets.leading - surfaceInsets.trailing }
+    private var profileInline: Bool {
+        browser.showsProfileBadge && !icons && pageWidth >= 20 + Metrics.helmDoors + 26 + (browser.fullScreen ? 0 : Metrics.sideLights)
+    }
+    private var profileBelow: Bool { browser.showsProfileBadge && !profileInline }
 
     /// The window's buttons' corner: gone in full screen, where macOS takes
     /// them away, and back, forward and reload move up to the edge (idea 184).
@@ -95,6 +101,11 @@ struct SideBar: View {
                         .frame(width: Metrics.helm)
                         .allowsHitTesting(false)
                     DragStrip()
+                    if profileInline {
+                        Color.clear
+                            .frame(width: 26 + 10 + surfaceInsets.trailing)
+                            .allowsHitTesting(false)
+                    }
                 }
                 .frame(height: Metrics.strip)
             }
@@ -117,6 +128,7 @@ struct SideBar: View {
                             Color.clear.frame(width: lights)
                             Helm(browser: browser)
                             Spacer(minLength: 0)
+                            if profileInline { ProfileBadge(browser: browser) }
                         }
                         .frame(height: Metrics.strip)
                     }
@@ -124,6 +136,15 @@ struct SideBar: View {
                 .padding(.horizontal, 10)
                 .padding(.leading, surfaceInsets.leading)
                 .padding(.trailing, surfaceInsets.trailing)
+
+                if profileBelow {
+                    ProfileBadge(browser: browser, showsName: !icons)
+                        .frame(maxWidth: .infinity, alignment: icons ? .center : .leading)
+                        .frame(height: 30)
+                        .padding(.horizontal, icons ? 0 : 10)
+                        .padding(.leading, surfaceInsets.leading)
+                        .padding(.trailing, surfaceInsets.trailing)
+                }
 
                 // The spaces side by side, as pages: two fingers sideways move
                 // the one on screen and the next one together, the next one
