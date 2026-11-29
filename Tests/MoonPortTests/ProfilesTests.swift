@@ -105,6 +105,7 @@ final class ProfilesTests: XCTestCase {
             "home": Space.firstID.uuidString,
         ])
         XCTAssertEqual(try JSONDecoder().decode(Profile.self, from: legacy).avatarAccent, .graphite)
+        XCTAssertNil(try JSONDecoder().decode(Profile.self, from: legacy).emailAccount)
 
         let profiles = Profiles.shared
         let work = profiles.add(named: "Work")
@@ -121,5 +122,37 @@ final class ProfilesTests: XCTestCase {
     func testProfileAndPrintDefaultsHaveSeparateShortcuts() {
         XCTAssertEqual(Command.named("file.newProfile")?.defaultKey, KeyCombo("p"))
         XCTAssertEqual(Command.named("file.print")?.defaultKey, KeyCombo("p", option: true))
+    }
+
+    func testEmailLinksBelongToTheirProfileAndCanBeRemoved() throws {
+        let profiles = Profiles.shared
+        let work = profiles.add(named: "Work")
+        let home = profiles.add(named: "Home")
+        defer { deleteFixture(work.id); deleteFixture(home.id) }
+        let workAccount = try XCTUnwrap(ProfileEmailAccount(email: " office@example.com ", provider: .microsoft365))
+        let homeAccount = try XCTUnwrap(ProfileEmailAccount(email: "home@example.com", provider: .google))
+        profiles.setEmailAccount(workAccount, for: work.id)
+        profiles.setEmailAccount(homeAccount, for: home.id)
+        XCTAssertEqual(workAccount.email, "office@example.com")
+        XCTAssertEqual(Profiles.read().first(where: { $0.id == work.id })?.emailAccount, workAccount)
+        XCTAssertEqual(Profiles.read().first(where: { $0.id == home.id })?.emailAccount, homeAccount)
+        XCTAssertNil(profiles.profile(Profile.personalID).emailAccount)
+
+        profiles.setEmailAccount(nil, for: work.id)
+        XCTAssertNil(Profiles.read().first(where: { $0.id == work.id })?.emailAccount)
+        XCTAssertEqual(profiles.profile(home.id).emailAccount, homeAccount)
+    }
+
+    func testEmailSignInURLDoesNotContainTheLinkedEmailAndRequiresHTTPS() throws {
+        let account = try XCTUnwrap(ProfileEmailAccount(email: "work@example.com", provider: .google))
+        XCTAssertEqual(account.url?.absoluteString, "https://mail.google.com/")
+        XCTAssertNil(ProfileEmailAccount(email: "missing-domain@", provider: .google))
+        for address in ["http://mail.example.com/", "https://user:secret@mail.example.com/",
+                        "https://mail.example.com/?token=example", "file:///tmp/mail"] {
+            XCTAssertNil(ProfileEmailAccount(email: "work@example.com", provider: .other, customAddress: address))
+        }
+        XCTAssertEqual(ProfileEmailAccount(email: "work@example.com", provider: .other,
+                                           customAddress: "https://mail.example.com/webmail")?.url?.host,
+                       "mail.example.com")
     }
 }

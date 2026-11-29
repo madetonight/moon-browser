@@ -28,6 +28,7 @@ struct Profile: Codable, Identifiable, Equatable {
     /// what a window of the profile shows with spaces off.
     var home: UUID
     var accent: Accent? = nil
+    var emailAccount: ProfileEmailAccount? = nil
 
     enum Accent: String, CaseIterable, Codable {
         case graphite, blue, violet, teal, rose, orange
@@ -52,6 +53,60 @@ struct Profile: Codable, Identifiable, Equatable {
     static let personal = Profile(id: personalID, name: "Personal", home: Space.firstID)
 }
 
+struct ProfileEmailAccount: Codable, Equatable {
+    enum Provider: String, CaseIterable, Codable {
+        case google, outlook, microsoft365, iCloud, yahoo, other
+
+        var title: String {
+            switch self {
+            case .google: "Google / Gmail"
+            case .outlook: "Outlook.com"
+            case .microsoft365: "Microsoft 365"
+            case .iCloud: "iCloud Mail"
+            case .yahoo: "Yahoo Mail"
+            case .other: "Other provider"
+            }
+        }
+
+        var address: String {
+            switch self {
+            case .google: "https://mail.google.com/"
+            case .outlook: "https://outlook.live.com/"
+            case .microsoft365: "https://outlook.office.com/mail/"
+            case .iCloud: "https://www.icloud.com/mail/"
+            case .yahoo: "https://mail.yahoo.com/"
+            case .other: ""
+            }
+        }
+    }
+
+    let email: String
+    let provider: Provider
+    let customAddress: String?
+
+    init?(email: String, provider: Provider, customAddress: String = "") {
+        let email = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        let parts = email.split(separator: "@", omittingEmptySubsequences: false)
+        guard parts.count == 2, parts.allSatisfy({ !$0.isEmpty }), email.utf8.count <= 254,
+              !email.contains(where: { $0.isWhitespace || $0.isNewline }),
+              email.rangeOfCharacter(from: .controlCharacters) == nil else { return nil }
+        let custom = customAddress.trimmingCharacters(in: .whitespacesAndNewlines)
+        if provider == .other, Self.mailURL(custom) == nil { return nil }
+        self.email = email
+        self.provider = provider
+        self.customAddress = provider == .other ? custom : nil
+    }
+
+    var url: URL? { Self.mailURL(provider == .other ? customAddress ?? "" : provider.address) }
+
+    private static func mailURL(_ address: String) -> URL? {
+        guard let parts = URLComponents(string: address), parts.scheme?.lowercased() == "https",
+              let host = parts.host, !host.isEmpty, parts.user == nil, parts.password == nil,
+              parts.query == nil, parts.fragment == nil else { return nil }
+        return parts.url
+    }
+}
+
 @MainActor
 final class Profiles: ObservableObject {
     static let shared = Profiles()
@@ -73,7 +128,8 @@ final class Profiles: ObservableObject {
     nonisolated static func read() -> [Profile] {
         let saved = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([Profile].self, from: $0) } ?? []
         let personal = saved.first(where: \.isPersonal).map {
-            Profile(id: Profile.personalID, name: $0.name, home: Space.firstID, accent: $0.accent)
+            Profile(id: Profile.personalID, name: $0.name, home: Space.firstID, accent: $0.accent,
+                    emailAccount: $0.emailAccount)
         } ?? .personal
         return [personal] + saved.filter { !$0.isPersonal }
     }
@@ -165,6 +221,12 @@ final class Profiles: ObservableObject {
         write()
     }
 
+    func setEmailAccount(_ account: ProfileEmailAccount?, for id: UUID) {
+        guard let at = list.firstIndex(where: { $0.id == id }), list[at].emailAccount != account else { return }
+        list[at].emailAccount = account
+        write()
+    }
+
     /// A profile and all it holds, gone: its windows close, its spaces go
     /// with their tabs and pins, and its cookies, sign-ins, site data,
     /// history and bookmarks are erased from this Mac. Personal stays.
@@ -228,6 +290,15 @@ extension Browsers {
         open(browser, frame: nil)
         return browser
     }
+
+    static func openProfileMail(_ id: UUID) {
+        guard let profile = Profiles.shared.list.first(where: { $0.id == id }),
+              let address = profile.emailAccount?.url else { return }
+        let browser = open(profile: id)
+        // A separately signed-in space must not receive the profile's account.
+        if browser.space.sharesSignIns != true { browser.enter(profile.home) }
+        browser.open(address, foreground: true)
+    }
 }
 
 // MARK: - the switcher
@@ -245,33 +316,46 @@ struct ProfileBadge: View {
 
     var body: some View {
         let profile = profiles.profile(browser.profileID)
-        Button { ProfileMenu.show(for: browser) } label: {
-            HStack(spacing: 6) {
-                ProfileAvatar(profile: profile, size: 19)
-                if showsName {
-                    Text(profile.name)
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(Palette.ink)
-                        .lineLimit(1)
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 8, weight: .semibold))
-                        .foregroundStyle(Palette.muted)
+        let creating = !profiles.several
+        let title = creating ? "New Profile" : "Switch profiles"
+        Button {
+            if creating { ProfileMenu.askNew(in: browser) }
+            else { ProfileMenu.show(for: browser) }
+        } label: {
+            Group {
+                if creating {
+                    Image(systemName: "plus")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(hovering ? Palette.ink : Palette.muted)
+                } else {
+                    HStack(spacing: 6) {
+                        ProfileAvatar(profile: profile, size: 19)
+                        if showsName {
+                            Text(profile.name)
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(Palette.ink)
+                                .lineLimit(1)
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 8, weight: .semibold))
+                                .foregroundStyle(Palette.muted)
+                        }
+                    }
+                    .padding(.horizontal, showsName ? 6 : 0)
                 }
             }
-                .padding(.horizontal, showsName ? 6 : 0)
-                .frame(minWidth: 26, minHeight: 26)
-                .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(hovering ? Palette.hover : .clear)
-                )
-                .contentShape(Rectangle())
+            .frame(minWidth: 26, minHeight: 26)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(hovering ? Palette.hover : .clear)
+            )
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help("Switch profiles")
-        .accessibilityLabel("Switch profiles")
-        .accessibilityValue(profile.name)
-        .accessibilityIdentifier("profile.switcher")
+        .help(title)
+        .accessibilityLabel(title)
+        .accessibilityValue(creating ? "" : profile.name)
+        .accessibilityIdentifier(creating ? "profile.create" : "profile.switcher")
         .animation(Motion.quick, value: hovering)
     }
 }
@@ -322,6 +406,10 @@ enum ProfileMenu {
             })
         }
         items.append(.separator())
+        if Profiles.shared.profile(browser.profileID).emailAccount != nil, !browser.ghostWindow {
+            let id = browser.profileID
+            items.append(item("Open Linked Mail") { Browsers.openProfileMail(id) })
+        }
         items.append(item("Manage Profiles…") { [weak browser] in
             if let browser { manage(in: browser) }
         })
@@ -358,11 +446,19 @@ enum ProfileMenu {
 struct ProfileList: View {
     let currentID: UUID
     @ObservedObject private var profiles = Profiles.shared
+    @State private var editingAccount: Profile?
 
     var body: some View {
-        ForEach(profiles.list) { profile in
-            Rule(inset: 14)
-            ProfileRow(profile: profile, current: profile.id == currentID)
+        if profiles.several || profiles.profile(Profile.personalID).emailAccount != nil {
+            VStack(spacing: 0) {
+                ForEach(profiles.list) { profile in
+                    Rule(inset: 14)
+                    ProfileRow(profile: profile, current: profile.id == currentID) { editingAccount = profile }
+                }
+            }
+            .sheet(item: $editingAccount) { profile in
+                ProfileEmailEditor(profile: profile)
+            }
         }
     }
 }
@@ -370,6 +466,7 @@ struct ProfileList: View {
 private struct ProfileRow: View {
     let profile: Profile
     let current: Bool
+    let editAccount: () -> Void
 
     var body: some View {
         HStack(spacing: 10) {
@@ -378,9 +475,16 @@ private struct ProfileRow: View {
                 Text(profile.name).font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Palette.ink)
                     .lineLimit(1)
-                if current {
-                    Text("Current profile").font(.system(size: 11))
+                if let account = profile.emailAccount {
+                    Text(account.email).font(.system(size: 11))
                         .foregroundStyle(Palette.muted)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                } else {
+                    Button("Link email…", action: editAccount)
+                        .buttonStyle(.link)
+                        .font(.system(size: 11))
+                        .accessibilityLabel("Link email to \(profile.name)")
                 }
             }
             Spacer(minLength: 4)
@@ -389,6 +493,12 @@ private struct ProfileRow: View {
                     .accessibilityLabel("Switch to \(profile.name)")
             }
             Menu {
+                if profile.emailAccount != nil {
+                    Button("Open Linked Mail") { Browsers.openProfileMail(profile.id) }
+                    Button("Edit Linked Email…", action: editAccount)
+                    Button("Unlink Email") { Profiles.shared.setEmailAccount(nil, for: profile.id) }
+                    Divider()
+                }
                 Button("Rename…") {
                     Ask.name("Rename Profile", placeholder: profile.name, initial: profile.name, confirm: "Rename") {
                         Profiles.shared.rename(profile.id, to: $0)
@@ -426,5 +536,64 @@ private struct ProfileRow: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 9)
+    }
+}
+
+private struct ProfileEmailEditor: View {
+    let profile: Profile
+    @Environment(\.dismiss) private var dismiss
+    @State private var email: String
+    @State private var provider: ProfileEmailAccount.Provider
+    @State private var customAddress: String
+    @FocusState private var emailFocused: Bool
+
+    init(profile: Profile) {
+        self.profile = profile
+        _email = State(initialValue: profile.emailAccount?.email ?? "")
+        _provider = State(initialValue: profile.emailAccount?.provider ?? .google)
+        _customAddress = State(initialValue: profile.emailAccount?.customAddress ?? "")
+    }
+
+    var body: some View {
+        let account = ProfileEmailAccount(email: email, provider: provider, customAddress: customAddress)
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Link Email to \(profile.name)")
+                .font(.headline)
+                .lineLimit(1)
+            Text("Choose an email provider. Moon will open its website in this profile so you can sign in with the email below.")
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            TextField("Email address", text: $email, prompt: Text("name@example.com"))
+                .textFieldStyle(.roundedBorder)
+                .focused($emailFocused)
+            Picker("Provider", selection: $provider) {
+                ForEach(ProfileEmailAccount.Provider.allCases, id: \.self) { provider in
+                    Text(provider.title).tag(provider)
+                }
+            }
+            if provider == .other {
+                TextField("Webmail URL", text: $customAddress, prompt: Text("https://mail.example.com/"))
+                    .textFieldStyle(.roundedBorder)
+                Text("Use the HTTPS webmail address provided by your email service.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            HStack {
+                Spacer()
+                Button("Cancel") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button("Link and Open Mail") {
+                    guard let account else { return }
+                    Profiles.shared.setEmailAccount(account, for: profile.id)
+                    dismiss()
+                    Browsers.openProfileMail(profile.id)
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(account == nil)
+            }
+        }
+        .padding(22)
+        .frame(width: 410)
+        .onAppear { emailFocused = true }
     }
 }

@@ -3203,6 +3203,7 @@ final class Bench {
                     "window": profiles.profile(browser.profileID).name,
                     "spaces": browser.spaces.map(\.name),
                     "badge": browser.showsProfileBadge,
+                    "showsNewProfile": browser.showsProfileBadge && !profiles.several,
                     "erasing": Store.settings.stringArray(forKey: "spaces.erasing") ?? [],
                 ])
             }

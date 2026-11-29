@@ -140,10 +140,10 @@ enum WhatsNew {
 
     /// Only the current release is shown. Release preparation verifies its version.
     static let notes: [Notes] = [
-        Notes(version: "0.4.23", date: "28 November 2026",
-              headline: "A home for your profiles",
-              new: ["Manage profiles in Settings, switch from the sidebar avatar, or press ⌘P to create one."],
-              better: ["Print is available from File or with ⌥⌘P."],
+        Notes(version: "0.4.24", date: "28 November 2026",
+              headline: "An email for each profile",
+              new: ["Link an email in Settings → Profiles and open your provider in that profile's window."],
+              better: ["A plus button starts your first profile and returns when you delete your last one."],
               fixed: [])
     ]
 }

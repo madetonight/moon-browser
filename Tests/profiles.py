@@ -142,7 +142,8 @@ def main():
 
         print("— a space from before profiles")
         p = profile()
-        t.ok("one profile with the Personal badge", [x["name"] for x in p["profiles"]] == ["Personal"] and p["badge"], p)
+        t.ok("original browsing is intact and the badge offers New Profile",
+             [x["name"] for x in p["profiles"]] == ["Personal"] and p["showsNewProfile"], p)
         t.ok("Legacy is one of Personal's spaces", p["profiles"][0]["spaces"] == ["Personal", "Legacy"], p)
         open_tab(f"{SITE}/set?v=personal")
         space("go", index=2)
@@ -159,7 +160,7 @@ def main():
         rc = next(x for x in p["profiles"] if x["name"] == "Raycast")
         t.ok("Raycast made, with one space of its own", rc["spaces"] == ["Raycast"] and rc["home"] == made["home"], p)
         t.ok("Personal's window shows none of Raycast's spaces", p["spaces"] == ["Personal", "Legacy"], p["spaces"])
-        t.ok("the badge stays available after adding a profile", p["badge"], p)
+        t.ok("the badge switches to the profile picker after adding a profile", p["badge"] and not p["showsNewProfile"], p)
         t.ok("Raycast's store is its own", rc["store"].lower() == made["id"].lower(), rc)
         profile("window", name="Raycast")
         time.sleep(1.5)

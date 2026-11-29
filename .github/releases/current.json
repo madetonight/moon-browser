@@ -1,22 +1,22 @@
 {
   "repository": "madetonight/moon-browser",
-  "tag": "v0.4.23-beta",
-  "build": "2026112802",
-  "title": "Moon 0.4.23 beta",
+  "tag": "v0.4.24-beta",
+  "build": "2026112803",
+  "title": "Moon 0.4.24 beta",
   "keep_latest_only": true,
   "assets": [
     {
-      "name": "Moon-0.4.23-arm64.dmg",
-      "size": 5330206,
-      "sha256": "656f13986f7212d3a4c14b8c426c1ecfe0e1b4e2208fe19442eea24f4d7acef0",
-      "blob": "7961113389c39fd618f6009910c0a3d09b7770a0"
+      "name": "Moon-0.4.24-arm64.dmg",
+      "size": 5351062,
+      "sha256": "b9d2d5ef4db5326001f196f3aa587e73450ac616bbba81eeeaf352400ed4f5fb",
+      "blob": "cb48bc3da73241323e9cfc0dad9ec82a8476118c"
     }
   ],
   "feed": {
     "name": "appcast.xml",
-    "size": 1927,
-    "sha256": "82a32cfdc4a9dd39427776d7ce9802ae8417962c69e87f501c5aa556a1ef67f2",
-    "blob": "9149bf413483394ef718073a7ff964aa688b0baa"
+    "size": 1945,
+    "sha256": "4aa6b21dbedd8e37661a565ffedc65753cbb166a9d5d9c7ae40857175c456bdc",
+    "blob": "eb0078be2a23b74643e5985136967f8695a2c1f4"
   },
-  "notes": "# Moon 0.4.23 beta\n\n- Open **Settings → Profiles** to create, rename, and personalize profiles.\n- Use the sidebar avatar to switch profiles or open the profile manager. The avatar is visible in regular windows even with one profile.\n- **⌘P** opens New Profile. **⌥⌘P** opens Print.\n\nThis Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization.\n"
+  "notes": "# Moon 0.4.24 beta\n\n- Link an email in **Settings → Profiles**, then sign in on the provider’s website in that profile.\n- Use **Open Linked Mail** in the profile menu to return to your account.\n- The sidebar shows a **+** when you have no user-created profiles. Click it or press **⌘P** to create one.\n\nThis Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization.\n"
 }
