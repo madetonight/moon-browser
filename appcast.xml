@@ -4,25 +4,25 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Moon</title>
         <item>
-            <title>0.4.24</title>
-            <pubDate>Sat, 28 Nov 2026 19:23:30 -0500</pubDate>
-            <link>https://github.com/madetonight/moon-browser/releases/tag/v0.4.24-beta</link>
-            <sparkle:version>2026112803</sparkle:version>
-            <sparkle:shortVersionString>0.4.24</sparkle:shortVersionString>
+            <title>0.4.25</title>
+            <pubDate>Mon, 30 Nov 2026 08:35:52 -0500</pubDate>
+            <link>https://github.com/madetonight/moon-browser/releases/tag/v0.4.25-beta</link>
+            <sparkle:version>2026113001</sparkle:version>
+            <sparkle:shortVersionString>0.4.25</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"><![CDATA[# Moon 0.4.24 beta
+            <description sparkle:format="markdown"><![CDATA[# Moon 0.4.25 beta
 
-- Link an email in **Settings → Profiles**, then sign in on the provider’s website in that profile.
-- Use **Open Linked Mail** in the profile menu to return to your account.
-- The sidebar shows a **+** when you have no user-created profiles. Click it or press **⌘P** to create one.
+- Extension popups open in the window where you clicked.
+- Screen and window capture requests keep the requested source type and focus the recording view after you approve.
+- **Settings → Extensions** shows startup errors and lets you retry screen recording requests you previously denied.
 
 This Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization.
 ]]></description>
-            <enclosure url="https://github.com/madetonight/moon-browser/releases/download/v0.4.24-beta/Moon-0.4.24-arm64.dmg" length="5351062" type="application/octet-stream" sparkle:edSignature="NnFYg32NPunJysS2eVvg4fmV2JExJR7DbkdKfcSOvhsh3QG20sRRoCHAOXr6e8VlfgBVIQs96BA8kQpXu8vmAw=="></enclosure>
+            <enclosure url="https://github.com/madetonight/moon-browser/releases/download/v0.4.25-beta/Moon-0.4.25-arm64.dmg" length="5358682" type="application/octet-stream" sparkle:edSignature="8UZoRKC0Ed4Jv43GGwnMtT4MeR7LvOr5qwjwOFpnVdH/dB3u7AHeP8T7CfLMhseZQgSoOa+4NGTL0JaRgs7jCQ=="></enclosure>
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: ceZKqoUIBvxUVeDkj+vd03831ElxDoh6sc3DFBqDi3LGiFC88RhnpZj0SR0JwDie917YuUegzaqCxk8Wid4kDQ==
-length: 1801
+edSignature: B4O8vRn8sTQ7OzFP45v6p/xmNCACqdeWsKv2/kJZ/Y4nifgLo/gKTvkIba4To2hLLyHhOPgyzrogBEuz6tzDAQ==
+length: 1805
 -->
