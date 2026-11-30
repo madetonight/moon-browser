@@ -522,7 +522,7 @@ private final class PanelDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
     @objc(_webView:requestDisplayCapturePermissionForOrigin:initiatedByFrame:withSystemAudio:decisionHandler:)
     func displayCapture(_ web: WKWebView, origin: WKSecurityOrigin, frame: WKFrameInfo, systemAudio: Bool,
                         decisionHandler: @escaping (Int) -> Void) {
-        if #available(macOS 15.4, *) { decisionHandler(ExtensionCapture.shared.displayDecision(for: web)) } else { decisionHandler(0) }
+        if #available(macOS 15.4, *) { decisionHandler(ExtensionCapture.shared.displayDecision(for: web, frame: frame)) } else { decisionHandler(0) }
     }
 
     /// A download the panel starts is the browser's, as from any page. The

@@ -107,7 +107,13 @@ final class Extensions: NSObject, ObservableObject {
         return made
     }
     /// Where each extension's button is on screen, for its popup to hang from.
-    var anchors: [String: WeakView] = [:]
+    private var anchors: [String: [WeakView]] = [:]
+
+    fileprivate func registerAnchor(_ view: NSView, for id: String) {
+        var views = anchors[id, default: []].filter { $0.view != nil }
+        views.append(WeakView(view))
+        anchors[id] = views
+    }
 
     static var folder: URL { Store.folder.appendingPathComponent("Extensions", isDirectory: true) }
 
@@ -498,12 +504,17 @@ final class Extensions: NSObject, ObservableObject {
         // One installed from a folder before links were looked at.
         if item.source != nil {
             do { try await Task.detached(priority: .userInitiated) { try Extensions.unlinkOutside(folder) }.value }
-            catch { return false }
+            catch {
+                noteError("Couldn't verify the extension's installed files: \(error.localizedDescription)", for: item.id)
+                return false
+            }
         }
         let generation = ExtensionWorkerRecovery.shared.generation(for: item.id)
         try? await Task.detached(priority: .userInitiated) { try ExtensionShims.prepare(folder, workerGeneration: generation) }.value
         do {
             let found = try await WKWebExtension(resourceBaseURL: Extensions.folder(for: item.id))
+            guard installed.contains(where: { $0.id == item.id && $0.enabled }) else { return false }
+            if contexts[item.id] != nil { return true }
             let context = WKWebExtensionContext(for: found)
             context.uniqueIdentifier = item.id
             // The same origin every launch. WebKit picks a fresh one
@@ -552,6 +563,7 @@ final class Extensions: NSObject, ObservableObject {
             actionsChanged += 1
             return true
         } catch {
+            noteError("Couldn't start the extension: \(error.localizedDescription)", for: item.id)
             NSLog("Extensions: couldn't load %@: %@", item.id, error.localizedDescription)
             return false
         }
@@ -797,6 +809,7 @@ final class Extensions: NSObject, ObservableObject {
               let context = contexts[id],
               Date().timeIntervalSince(revived[id] ?? .distantPast) > 60 else { return false }
         let popup = ExtensionPopup.shared.extensionID == id ? ExtensionPopup.shared.view?.url : nil
+        let popupBrowser = ExtensionPopup.shared.browser
         guard unload(id, replacingContext: false) else { return false }
         revived[id] = Date()
         workersChanged()
@@ -812,10 +825,10 @@ final class Extensions: NSObject, ObservableObject {
             watch(context)
             ShortcutStore.shared.adopt(context, id: id)
             actionsChanged += 1
-            if let popup {
-                Task { [weak self] in
-                    guard let self, self.contexts[id] === context, context.isLoaded else { return }
-                    ExtensionPopup.shared.show(popup, for: context, from: self.anchor(for: id))
+            if let popup, let popupBrowser {
+                Task { [weak self, weak popupBrowser] in
+                    guard let self, let popupBrowser, self.contexts[id] === context, context.isLoaded else { return }
+                    self.presentPopup(popup, for: context, in: popupBrowser)
                 }
             }
         } catch {
@@ -1049,16 +1062,17 @@ final class Extensions: NSObject, ObservableObject {
         installed[index].enabled = on
         save()
         if on {
-            Task { await load(installed[index]) }
+            let item = installed[index]
+            Task { await load(item) }
         } else {
             unload(id)
             ExtensionCapture.forget(id)
         }
     }
 
-    func openOptions(_ id: String) {
+    func openOptions(_ id: String, in source: Browser? = nil) {
         guard let url = contexts[id]?.optionsPageURL else { return }
-        browser?.open(url, foreground: true)
+        (source ?? browser)?.open(url, foreground: true)
     }
 
     // MARK: - updates
@@ -1152,7 +1166,7 @@ final class Extensions: NSObject, ObservableObject {
         let action = (manifest["action"] ?? manifest["browser_action"]) as? [String: Any]
         guard let path = action?["default_popup"] as? String, !path.isEmpty else { return nil }
         // Relative to the extension, and keeping a query it may carry.
-        return URL(string: path, relativeTo: context.baseURL)?.absoluteURL
+        return ExtensionShims.page(path, in: context)
     }
 
     // MARK: - asking
@@ -1435,16 +1449,15 @@ final class Extensions: NSObject, ObservableObject {
         let pinned: Bool
     }
 
-    /// The list behind the puzzle button.
-    @Published var menuOpen = false
     /// Where a popup hangs when its extension isn't pinned: the puzzle button.
     static let menuAnchor = "__menu"
 
     /// One per loaded extension that has something to press, in install order.
-    var buttons: [Button] {
+    func buttons(in browser: Browser?) -> [Button] {
         _ = actionsChanged
         return installed.compactMap { item in
-            guard let context = contexts[item.id], let action = context.action(for: activeAdapter(for: context)) else { return nil }
+            guard let context = contexts[item.id], !((browser?.ghostWindow ?? false) && !context.hasAccessToPrivateData),
+                  let action = context.action(for: browser.flatMap { activeAdapter(of: $0, for: context) }) else { return nil }
             return Button(
                 id: item.id,
                 name: item.name,
@@ -1499,22 +1512,24 @@ final class Extensions: NSObject, ObservableObject {
         return latest.map { Date().timeIntervalSince($0) < 5 } ?? false
     }
 
-    func press(_ id: String) {
-        guard let context = contexts[id], !ExtensionPopup.shared.closes(id) else { return }
+    func press(_ id: String, in source: Browser? = nil) {
+        guard let source = source ?? browser, let context = contexts[id] else { return }
+        guard !source.ghostWindow || context.hasAccessToPrivateData else { return }
+        let tab = activeAdapter(of: source, for: context)
+        guard context.action(for: tab)?.isEnabled != false, !ExtensionPopup.shared.closes(id, in: source) else { return }
         Extensions.clicked[id] = Date()
         Extensions.pressed[id] = Date()
-        let tab = activeAdapter(for: context)
         if let tab { context.userGesturePerformed(in: tab) }
         // An extension that asked for its button to open its side panel.
         if ExtensionShims.panelOnClick.contains(id), context.action(for: tab)?.presentsPopup != true {
-            ExtensionShims.openPanel(context, owner: self)
+            ExtensionShims.openPanel(context, in: source)
             return
         }
         // A popup is opened here, straight away. Left to WebKit, it builds
         // a popup of its own first, and closing that one in favour of
         // Moon's lost the new popup's first messages to its worker.
-        if context.action(for: tab)?.presentsPopup == true, let url = popupURL(for: context) {
-            ExtensionPopup.shared.show(url, for: context, from: anchor(for: id))
+        if context.action(for: tab)?.presentsPopup == true, let url = popupURL(for: context, tab: tab) {
+            presentPopup(url, for: context, in: source)
             return
         }
         context.performAction(for: tab)
@@ -1522,19 +1537,31 @@ final class Extensions: NSObject, ObservableObject {
 
     /// What an extension's popup hangs from: its own button in the row,
     /// else the puzzle button — whichever is in the window now.
-    func anchor(for id: String) -> NSView? {
-        let own = anchors[id]?.view
-        return own?.window != nil ? own : anchors[Extensions.menuAnchor]?.view
+    private func anchor(for id: String, in window: NSWindow?) -> NSView? {
+        guard let window, let content = window.contentView else { return nil }
+        return anchors[id]?.reversed().compactMap(\.view).first { view in
+            view.window === window && !view.isHiddenOrHasHiddenAncestor && !view.visibleRect.isEmpty
+                && content.visibleRect.intersects(content.convert(view.bounds, from: view))
+        }
+    }
+
+    @discardableResult
+    private func presentPopup(_ url: URL, for context: WKWebExtensionContext, in browser: Browser) -> Bool {
+        let own = anchor(for: context.uniqueIdentifier, in: browser.window)
+        let anchor = own ?? anchor(for: Extensions.menuAnchor, in: browser.window)
+        let opened = ExtensionPopup.shared.show(url, for: context, in: browser, from: anchor, actionButton: own)
+        if !opened { browser.announce("Couldn't open \(context.webExtension.displayName ?? "the extension")") }
+        return opened
     }
 
     /// The page the button's popup is now: one the extension set for this
     /// tab or for all of them, else its manifest's.
-    private func popupURL(for context: WKWebExtensionContext) -> URL? {
+    private func popupURL(for context: WKWebExtensionContext, tab: ExtensionTab?) -> URL? {
         let set = ExtensionShims.popups[context.uniqueIdentifier] ?? [:]
-        let path = activeAdapter(for: context)?.tab.flatMap { set[$0.id.uuidString] } ?? set["*"]
+        let path = tab?.tab.flatMap { set[$0.id.uuidString] } ?? set["*"]
         guard let path else { return Extensions.popupURL(for: context) }
         guard !path.isEmpty else { return nil }
-        return URL(string: path, relativeTo: context.baseURL)?.absoluteURL
+        return ExtensionShims.page(path, in: context)
     }
 
     /// A keystroke an extension registered for.
@@ -1722,10 +1749,14 @@ extension Extensions: WKWebExtensionControllerDelegate {
     /// The popup page, in a popover of the browser's own (ExtensionPopup
     /// says why): WebKit's view is only asked which page it would show.
     func webExtensionController(_ controller: WKWebExtensionController, presentActionPopup action: WKWebExtension.Action, for context: WKWebExtensionContext) async throws {
-        let url = action.popupWebView?.url ?? Extensions.popupURL(for: context)
+        let tab = action.associatedTab as? ExtensionTab
+        let target = tab?.tab.flatMap(browser(of:)) ?? browser
+        let url = action.popupWebView?.url.flatMap { ExtensionShims.page($0.absoluteString, in: context) }
+            ?? popupURL(for: context, tab: tab)
         action.closePopup()
-        guard let url else { return }
-        ExtensionPopup.shared.show(url, for: context, from: anchor(for: context.uniqueIdentifier))
+        guard let url, let target, (!target.ghostWindow || context.hasAccessToPrivateData),
+              presentPopup(url, for: context, in: target)
+        else { throw ExtensionShims.Unsupported(what: "Moon couldn't open this extension's popup.") }
     }
 
     // WebKit supplies this before loading each new background view, including
@@ -1974,10 +2005,11 @@ struct SidebarExtensionCommands: View {
 
     var body: some View {
         Menu("Extensions") {
-            ForEach(extensions.buttons.filter(\.enabled)) { button in
+            let buttons = extensions.buttons(in: extensions.browser)
+            ForEach(buttons.filter(\.enabled)) { button in
                 Button(button.name) { extensions.press(button.id) }
             }
-            if !extensions.buttons.isEmpty { Divider() }
+            if !buttons.isEmpty { Divider() }
             Button("Manage Extensions…") {
                 extensions.browser?.show(InternalPage(.settings, "extensions"))
             }
@@ -1990,6 +2022,7 @@ struct SidebarExtensionCommands: View {
 /// row beside it, the way Chrome does it. Nothing at all below macOS 15.4
 /// or with nothing installed.
 struct ExtensionSlot: View {
+    let browser: Browser
     /// The side the list opens toward: down from the top row, out to the
     /// right from the sidebar.
     var edge: Edge = .bottom
@@ -2000,7 +2033,7 @@ struct ExtensionSlot: View {
 
     var body: some View {
         if #available(macOS 15.4, *) {
-            ExtensionButtons(extensions: .shared, edge: edge, room: room, alwaysVisible: alwaysVisible)
+            ExtensionButtons(extensions: .shared, browser: browser, edge: edge, room: room, alwaysVisible: alwaysVisible)
         }
     }
 }
@@ -2008,6 +2041,7 @@ struct ExtensionSlot: View {
 @available(macOS 15.4, *)
 private struct ExtensionButtons: View {
     @ObservedObject var extensions: Extensions
+    @ObservedObject var browser: Browser
     let edge: Edge
     var room: Int?
     var alwaysVisible: Bool
@@ -2015,17 +2049,17 @@ private struct ExtensionButtons: View {
     var body: some View {
         if alwaysVisible || !extensions.installed.isEmpty {
             HStack(spacing: 2) {
-                ForEach(extensions.buttons.filter(\.pinned).prefix(room ?? .max)) { button in
-                    ActionButton(button: button) { extensions.press(button.id) }
+                ForEach(extensions.buttons(in: browser).filter(\.pinned).prefix(room ?? .max)) { button in
+                    ActionButton(button: button) { extensions.press(button.id, in: browser) }
                         .background(Anchor(id: button.id))
-                        .contextMenu { ExtensionActions(id: button.id, name: button.name, extensions: extensions) }
+                        .contextMenu { ExtensionActions(id: button.id, name: button.name, extensions: extensions, browser: browser) }
                 }
-                Door(icon: "puzzlepiece.extension", on: extensions.menuOpen, help: "Extensions") {
-                    extensions.menuOpen.toggle()
+                Door(icon: "puzzlepiece.extension", on: browser.extensionsMenuOpen, help: "Extensions") {
+                    browser.extensionsMenuOpen.toggle()
                 }
                 .background(Anchor(id: Extensions.menuAnchor))
-                .popover(isPresented: $extensions.menuOpen, arrowEdge: edge) {
-                    ExtensionMenu(extensions: extensions)
+                .popover(isPresented: $browser.extensionsMenuOpen, arrowEdge: edge) {
+                    ExtensionMenu(extensions: extensions, browser: browser)
                 }
             }
         }
@@ -2057,7 +2091,7 @@ private struct ExtensionButtons: View {
         let id: String
         func makeNSView(context: Context) -> NSView {
             let view = NSView()
-            Extensions.shared.anchors[id] = WeakView(view)
+            Extensions.shared.registerAnchor(view, for: id)
             return view
         }
         // The outgoing layout can still update during a transition. It must
@@ -2109,12 +2143,13 @@ private struct ExtensionActions: View {
     let id: String
     let name: String
     let extensions: Extensions
+    let browser: Browser
 
     var body: some View {
         let pinned = extensions.installed.first { $0.id == id }?.pinned ?? false
         SwiftUI.Button(pinned ? "Unpin" : "Pin to Toolbar") { extensions.setPinned(id, !pinned) }
         if extensions.contexts[id]?.optionsPageURL != nil {
-            SwiftUI.Button("Options…") { extensions.openOptions(id) }
+            SwiftUI.Button("Options…") { extensions.openOptions(id, in: browser) }
         }
         SwiftUI.Button("Reload") { extensions.reload(id) }
         Divider()
@@ -2136,7 +2171,8 @@ private struct ExtensionActions: View {
 @available(macOS 15.4, *)
 @MainActor
 func extensionMenuPicture() -> NSBitmapImageRep? {
-    let host = NSHostingView(rootView: ExtensionMenu(extensions: .shared))
+    guard let browser = Extensions.shared.browser else { return nil }
+    let host = NSHostingView(rootView: ExtensionMenu(extensions: .shared, browser: browser))
     host.frame = NSRect(origin: .zero, size: host.fittingSize)
     let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
     window.appearance = NSApp.effectiveAppearance
@@ -2152,10 +2188,11 @@ func extensionMenuPicture() -> NSBitmapImageRep? {
 @available(macOS 15.4, *)
 private struct ExtensionMenu: View {
     @ObservedObject var extensions: Extensions
+    let browser: Browser
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            let buttons = extensions.buttons
+            let buttons = extensions.buttons(in: browser)
             if buttons.isEmpty {
                 Text("None of your extensions is on")
                     .font(.system(size: 12.5))
@@ -2165,7 +2202,7 @@ private struct ExtensionMenu: View {
                 ScrollView {
                     VStack(spacing: 1) {
                         ForEach(buttons) { button in
-                            Row(button: button, extensions: extensions)
+                            Row(button: button, extensions: extensions, browser: browser)
                         }
                     }
                     .padding(6)
@@ -2176,17 +2213,16 @@ private struct ExtensionMenu: View {
             Divider().overlay(Palette.hairline)
             VStack(spacing: 1) {
                 Foot("storefront", "Chrome Web Store…") {
-                    extensions.menuOpen = false
-                    extensions.browser?.open(Browser.webStore, foreground: true)
+                    browser.extensionsMenuOpen = false
+                    browser.open(Browser.webStore, foreground: true)
                 }
                 Foot("folder", "Load Unpacked…") {
-                    extensions.menuOpen = false
+                    browser.extensionsMenuOpen = false
                     DispatchQueue.main.async { extensions.installFolder() }
                 }
                 Foot("gearshape", "Manage Extensions…") {
-                    extensions.menuOpen = false
-                    Store.settings.set("extensions", forKey: "settings.page")
-                    extensions.browser?.tuning = true
+                    browser.extensionsMenuOpen = false
+                    browser.show(InternalPage(.settings, "extensions"))
                 }
             }
             .padding(6)
@@ -2198,6 +2234,7 @@ private struct ExtensionMenu: View {
     private struct Row: View {
         let button: Extensions.Button
         @ObservedObject var extensions: Extensions
+        let browser: Browser
         @State private var hovering = false
 
         var body: some View {
@@ -2223,15 +2260,18 @@ private struct ExtensionMenu: View {
             .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(hovering ? Palette.wash : .clear))
             .contentShape(Rectangle())
             .onTapGesture {
+                guard button.enabled else { return }
                 // The list goes first; the popup, if there is one, then
                 // hangs from the puzzle button it came out of.
-                extensions.menuOpen = false
+                browser.extensionsMenuOpen = false
                 let id = button.id
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { extensions.press(id) }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak browser] in
+                    if let browser { extensions.press(id, in: browser) }
+                }
             }
             .onHover { hovering = $0 }
             .help(button.label)
-            .contextMenu { ExtensionActions(id: button.id, name: button.name, extensions: extensions) }
+            .contextMenu { ExtensionActions(id: button.id, name: button.name, extensions: extensions, browser: browser) }
         }
     }
 

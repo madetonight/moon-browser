@@ -943,7 +943,7 @@ private struct SideFoot: View {
     }
 
     private var extensions: some View {
-        ExtensionSlot(edge: edge, room: 0, alwaysVisible: true)
+        ExtensionSlot(browser: browser, edge: edge, room: 0, alwaysVisible: true)
     }
 
     private var actions: some View {

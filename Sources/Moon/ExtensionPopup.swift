@@ -28,12 +28,14 @@ final class ExtensionPopup: NSObject, WKUIDelegate, WKNavigationDelegate, NSPopo
     private var page: PopupPage?
     private var measuring: Timer?
     private(set) var extensionID: String?
+    private(set) weak var browser: Browser?
+    private var captureHolds = 0
     /// The extension's own button, when the popup hangs from it.
     private weak var button: NSView?
     /// The popup a click on its own button just closed: the popover can go
     /// on mouse-down or mouse-up, before the button's press arrives — which
     /// would open it again.
-    private var closedByButton: (id: String, at: Date)?
+    private var closedByButton: (id: String, window: Int, at: Date)?
 
     /// The popup's web view, while one is up — for the bench.
     var view: WKWebView? { web }
@@ -45,8 +47,12 @@ final class ExtensionPopup: NSObject, WKUIDelegate, WKNavigationDelegate, NSPopo
     func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,
                  initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType,
                  decisionHandler: @escaping (WKPermissionDecision) -> Void) {
-        guard let browser = Browsers.front else { return decisionHandler(.deny) }
-        browser.askedForCapture(webView, origin: origin, frame: frame, type: type, decisionHandler: decisionHandler)
+        guard webView === web, let browser else { return decisionHandler(.deny) }
+        let release = keepOpen(for: webView)
+        browser.askedForCapture(webView, origin: origin, frame: frame, type: type) { decision in
+            release?()
+            decisionHandler(decision)
+        }
     }
 
     /// Recording the screen from the popup: only Moon's own call
@@ -54,11 +60,35 @@ final class ExtensionPopup: NSObject, WKUIDelegate, WKNavigationDelegate, NSPopo
     @objc(_webView:requestDisplayCapturePermissionForOrigin:initiatedByFrame:withSystemAudio:decisionHandler:)
     func displayCapture(_ web: WKWebView, origin: WKSecurityOrigin, frame: WKFrameInfo, systemAudio: Bool,
                         decisionHandler: @escaping (Int) -> Void) {
-        decisionHandler(ExtensionCapture.shared.displayDecision(for: web))
+        decisionHandler(ExtensionCapture.shared.displayDecision(for: web, frame: frame))
     }
 
     /// On screen now.
     var isUp: Bool { popover?.isShown == true }
+
+    func isPresented(in browser: Browser) -> Bool { self.browser === browser && isUp }
+
+    /// The permission sheet and macOS picker take focus from a transient
+    /// popover. Keep its WebKit view attached while the request is pending.
+    func keepOpen(for web: WKWebView) -> (() -> Void)? {
+        guard self.web === web, let popover else { return nil }
+        captureHolds += 1
+        popover.behavior = .applicationDefined
+        return { [weak self, weak popover] in
+            guard let self, let popover, self.popover === popover else { return }
+            self.captureHolds -= 1
+            if self.captureHolds == 0 { popover.behavior = .transient }
+        }
+    }
+
+    func focusForDisplayPicker(_ web: WKWebView) -> Bool {
+        guard self.web === web, isUp, let window = web.window else { return false }
+        reveal()
+        if !NSApp.isActive { NSApp.activate() }
+        if !window.isKeyWindow { window.makeKey() }
+        window.makeFirstResponder(web)
+        return true
+    }
 
     /// The popup as its extension's worker finds it in clients.matchAll().
     func client(of id: String) -> [String: Any]? {
@@ -66,9 +96,12 @@ final class ExtensionPopup: NSObject, WKUIDelegate, WKNavigationDelegate, NSPopo
         return ["id": "popup", "url": url.absoluteString, "visible": isUp, "focused": isUp && web?.window?.isKeyWindow == true]
     }
 
-    func show(_ url: URL, for context: WKWebExtensionContext, from anchor: NSView?) {
+    func show(_ url: URL, for context: WKWebExtensionContext, in browser: Browser,
+              from anchor: NSView?, actionButton: NSView?) -> Bool {
+        guard let configuration = context.webViewConfiguration,
+              let window = browser.window, let content = window.contentView,
+              !window.isMiniaturized, window.isVisible || Store.testing else { return false }
         close()
-        guard let configuration = context.webViewConfiguration else { return }
         // Sized the way Chrome sizes a popup (see preferred), unseen, while
         // the popover already stands at the size this popup had last time;
         // then shown. It has to be in the window meanwhile: WebKit suspends
@@ -100,26 +133,30 @@ final class ExtensionPopup: NSObject, WKUIDelegate, WKNavigationDelegate, NSPopo
         self.web = web
         self.popover = popover
         extensionID = context.uniqueIdentifier
-        button = anchor != nil && anchor === Extensions.shared.anchors[context.uniqueIdentifier]?.view ? anchor : nil
-        let page = PopupPage(web: web)
+        self.browser = browser
+        button = actionButton
+        let page = PopupPage(web: web, owner: Extensions.shared.window(of: browser))
         self.page = page
         Extensions.shared.controller.didOpenTab(page)
 
         shown = false
-        if let anchor, anchor.window != nil {
-            popover.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .maxY)
-        } else if let content = (NSApp.mainWindow ?? NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain && $0.frame.minX > -10_000 }))?.contentView {
+        let column = browser.prefs.sidebar
+        let right = browser.prefs.sidePosition == .right
+        let flippedAnchor = anchor?.isFlipped ?? content.isFlipped
+        let edge: NSRectEdge = column ? (right ? .minX : .maxX) : (flippedAnchor ? .maxY : .minY)
+        if let anchor, anchor.window === window {
+            popover.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: edge)
+        } else if window.isVisible {
             // No button to hang from — the column or the strip folded away:
             // where the buttons would be, the column's foot or the strip's
             // far end. The window's content is SwiftUI's, a flipped view,
             // whose top is at minY: measured from maxY, "the top right" was
             // the bottom right, across the window from the column's buttons.
             let bounds = content.bounds, flipped = content.isFlipped
-            let column = Extensions.shared.browser?.prefs.sidebar == true
             let spot = column
-                ? NSRect(x: bounds.minX + 24, y: flipped ? bounds.maxY - 24 : bounds.minY + 24, width: 1, height: 1)
+                ? NSRect(x: right ? bounds.maxX - 24 : bounds.minX + 24, y: flipped ? bounds.maxY - 24 : bounds.minY + 24, width: 1, height: 1)
                 : NSRect(x: bounds.maxX - 60, y: flipped ? bounds.minY + 40 : bounds.maxY - 40, width: 1, height: 1)
-            popover.show(relativeTo: spot, of: content, preferredEdge: column ? .maxX : (flipped ? .maxY : .minY))
+            popover.show(relativeTo: spot, of: content, preferredEdge: edge)
         }
         // Sized once loaded — or after a moment regardless, for a page that
         // never finishes loading.
@@ -135,6 +172,7 @@ final class ExtensionPopup: NSObject, WKUIDelegate, WKNavigationDelegate, NSPopo
             guard let self, let popover, popover === self.popover else { return }
             self.reveal()
         }
+        return true
     }
 
     /// Each extension's popup size, so the next opening starts there.
@@ -179,6 +217,8 @@ final class ExtensionPopup: NSObject, WKUIDelegate, WKNavigationDelegate, NSPopo
         popover = nil
         web = nil
         extensionID = nil
+        browser = nil
+        captureHolds = 0
         button = nil
     }
 
@@ -186,13 +226,13 @@ final class ExtensionPopup: NSObject, WKUIDelegate, WKNavigationDelegate, NSPopo
     /// as in Chrome — whether the popover is still there (a click on the
     /// view it hangs from doesn't close it) or went on this click's
     /// mouse-down or mouse-up. Closed, it is not opened again.
-    func closes(_ id: String) -> Bool {
+    func closes(_ id: String, in browser: Browser) -> Bool {
         defer { closedByButton = nil }
-        if popover != nil, extensionID == id {
+        if popover != nil, extensionID == id, self.browser === browser {
             close()
             return true
         }
-        guard let closed = closedByButton, closed.id == id else { return false }
+        guard let closed = closedByButton, closed.id == id, closed.window == browser.window?.windowNumber else { return false }
         return Date().timeIntervalSince(closed.at) < 1.5
     }
 
@@ -339,12 +379,20 @@ final class ExtensionPopup: NSObject, WKUIDelegate, WKNavigationDelegate, NSPopo
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { follow() }
 
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        guard webView === web, let id = extensionID,
+              (error as NSError).code != NSURLErrorCancelled else { return }
+        Extensions.shared.noteError("Couldn't open the popup: \(error.localizedDescription)", for: id)
+        browser?.announce("Couldn't load \(Browser.extensionName(id))")
+        close()
+    }
+
     /// A link that asks for a new window becomes a tab, and the popup goes —
     /// the way it does in Chrome when you follow a link out of one.
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         // The same rule as tabs.create: never a file on this Mac, never javascript:.
         if let url = action.request.url, (try? Extensions.mayOpen(url)) != nil {
-            Extensions.shared.browser?.open(url, foreground: true)
+            browser?.open(url, foreground: true)
         }
         close()
         return nil
@@ -358,7 +406,7 @@ final class ExtensionPopup: NSObject, WKUIDelegate, WKNavigationDelegate, NSPopo
               let button, let window = button.window, let event = NSApp.currentEvent,
               event.window === window, event.type == .leftMouseDown || event.type == .leftMouseUp else { return }
         let spot = button.convert(event.locationInWindow, from: nil)
-        if button.bounds.contains(spot) { closedByButton = (id, Date()) }
+        if button.bounds.contains(spot) { closedByButton = (id, window.windowNumber, Date()) }
     }
 
     /// Only for the popover that is up: closing the last one animates, and
@@ -377,10 +425,14 @@ final class ExtensionPopup: NSObject, WKUIDelegate, WKNavigationDelegate, NSPopo
 @MainActor
 final class PopupPage: NSObject, WKWebExtensionTab {
     weak var web: WKWebView?
+    private let owner: ExtensionWindow
 
-    init(web: WKWebView) { self.web = web }
+    init(web: WKWebView, owner: ExtensionWindow) {
+        self.web = web
+        self.owner = owner
+    }
 
-    func window(for context: WKWebExtensionContext) -> (any WKWebExtensionWindow)? { Extensions.shared.window }
+    func window(for context: WKWebExtensionContext) -> (any WKWebExtensionWindow)? { owner }
     func indexInWindow(for context: WKWebExtensionContext) -> Int { NSNotFound }
     func webView(for context: WKWebExtensionContext) -> WKWebView? { web }
     func title(for context: WKWebExtensionContext) -> String? { web?.title }

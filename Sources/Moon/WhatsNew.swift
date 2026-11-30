@@ -140,11 +140,12 @@ enum WhatsNew {
 
     /// Only the current release is shown. Release preparation verifies its version.
     static let notes: [Notes] = [
-        Notes(version: "0.4.24", date: "28 November 2026",
-              headline: "An email for each profile",
-              new: ["Link an email in Settings → Profiles and open your provider in that profile's window."],
-              better: ["A plus button starts your first profile and returns when you delete your last one."],
-              fixed: [])
+        Notes(version: "0.4.25", date: "30 November 2026",
+              headline: "Extension popups and recording",
+              new: [],
+              better: ["Settings → Extensions shows startup errors and lets you retry a denied recording request."],
+              fixed: ["Extension popups open from the window you clicked.",
+                      "Moon brings the recording view into focus after you approve a screen or window capture request."])
     ]
 }
 

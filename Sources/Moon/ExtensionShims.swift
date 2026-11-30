@@ -4088,7 +4088,7 @@ enum ExtensionShims {
         // MARK: offscreen — a page with a DOM for a worker that has none
         // MARK: capture — a stream id for the worker's chooseDesktopMedia
         case "capture.grant":
-            return await ExtensionCapture.shared.grant(for: context)
+            return await ExtensionCapture.shared.grant(for: context, sources: first as? [String] ?? [])
 
         case "offscreen.createDocument":
             guard let path = (first as? [String: Any])?["url"] as? String
@@ -4837,7 +4837,7 @@ enum ExtensionShims {
 
     /// The extension's button, for one that asked for its panel on a
     /// press (openPanelOnActionClick): its panel up, or down again.
-    static func openPanel(_ context: WKWebExtensionContext, owner: Extensions) {
+    static func openPanel(_ context: WKWebExtensionContext, in browser: Browser) {
         let id = context.uniqueIdentifier
         guard !panelOff.contains(id), let path = panelPath[id] ?? defaultPanel(context) else { return }
         // Resolved, not appended: a path can carry a query — Claude's names
@@ -4847,7 +4847,6 @@ enum ExtensionShims {
         // In the side panel; a tab of its own if the panel can't be made,
         // as before there was a panel to put it in. Beside a private tab
         // this extension may not see, the button does nothing.
-        guard let browser = owner.browser else { return }
         if browser.toggleSidePanel(context, url: url) == .noPanel {
             browser.open(url, foreground: true)
         }

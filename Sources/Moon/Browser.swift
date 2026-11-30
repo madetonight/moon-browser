@@ -176,6 +176,7 @@ final class Browser: NSObject, ObservableObject {
     /// The website translator, available from the sidebar and View menu.
     @Published var translationOpen = false
     @Published var orbitOpen = false
+    @Published var extensionsMenuOpen = false
     @Published var nebulaOpen = false
     /// Every version's notes: Settings › About › What's New…, in a tab.
     var notesShowing: Bool {

@@ -82,6 +82,25 @@ final class RecordingIndicator: ObservableObject {
     /// Whether a page is lent to the pill now, for the bench.
     func hosts(_ web: WKWebView) -> Bool { hosted.contains { $0.web === web } }
 
+    /// WebKit needs a focused document to start a display share. Only the
+    /// approved picker request can make the lending panel key.
+    func focusForDisplayPicker(_ web: WKWebView) -> (() -> Void)? {
+        guard let panel, panel.holds(web), panel.isVisible else { return nil }
+        let previous = NSApp.keyWindow
+        panel.allowsPickerFocus = true
+        NSApp.activate()
+        panel.makeKey()
+        panel.makeFirstResponder(web)
+        return { [weak panel, weak previous] in
+            guard let panel else { return }
+            if panel.isKeyWindow {
+                if let previous, previous.isVisible { previous.makeKey() }
+                else { panel.resignKey() }
+            }
+            panel.allowsPickerFocus = false
+        }
+    }
+
     // MARK: - on screen
 
     /// Up while anything records or a page is lent to it; down otherwise.
@@ -129,6 +148,7 @@ private final class PillPanel: NSPanel {
     private let content: NSHostingView<PillView>
     /// Where lent pages go: behind the pill's own content, 2×2 points.
     private let lending = NSView(frame: NSRect(x: 2, y: 2, width: 2, height: 2))
+    var allowsPickerFocus = false
 
     init(indicator: RecordingIndicator) {
         content = NSHostingView(rootView: PillView(indicator: indicator))
@@ -150,7 +170,7 @@ private final class PillPanel: NSPanel {
         contentView = root
     }
 
-    override var canBecomeKey: Bool { false }
+    override var canBecomeKey: Bool { allowsPickerFocus }
     override var canBecomeMain: Bool { false }
 
     func lend(_ web: WKWebView) {

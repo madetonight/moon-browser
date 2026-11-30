@@ -54,6 +54,7 @@ final class ExtensionCapture: NSObject, WKScriptMessageHandlerWithReply, Observa
     static func forget(_ id: String) {
         Store.settings.removeObject(forKey: key(id))
         shared.refused.remove(id)
+        shared.grants = shared.grants.filter { $0.value.extensionID != id }
         shared.objectWillChange.send()
     }
 
@@ -66,6 +67,7 @@ final class ExtensionCapture: NSObject, WKScriptMessageHandlerWithReply, Observa
     }
 
     private var refused: Set<String> = []
+    var refusedIDs: [String] { refused.sorted() }
 
     /// Yes from you: now, or before and you have just used this extension —
     /// its button or its line in the menu within the last minute (Loom's
@@ -75,15 +77,17 @@ final class ExtensionCapture: NSObject, WKScriptMessageHandlerWithReply, Observa
     /// its own.
     private func consent(_ context: WKWebExtensionContext) async -> Bool {
         let id = context.uniqueIdentifier
+        guard !refused.contains(id) else { return false }
         let pressed = Extensions.pressed[id].map { Date().timeIntervalSince($0) < 60 } ?? false
         if ExtensionCapture.allowed(id), pressed || Extensions.justUsed(id) { return true }
         // Refused once, not asked again until Search starts afresh: an
         // extension can't wear you down with the question.
-        guard !refused.contains(id) else { return false }
         guard await Extensions.shared.ask(capture: context) else {
             refused.insert(id)
+            objectWillChange.send()
             return false
         }
+        guard context.isLoaded, Extensions.shared.contexts[id] === context else { return false }
         Store.settings.set(true, forKey: ExtensionCapture.key(id))
         objectWillChange.send()
         return true
@@ -96,8 +100,24 @@ final class ExtensionCapture: NSObject, WKScriptMessageHandlerWithReply, Observa
     private struct Grant {
         let extensionID: String
         let made: Date
+        let picker: Picker
     }
     private var grants: [String: Grant] = [:]
+
+    enum Picker: Int {
+        case screen = 1
+        case window = 2
+
+        /// A Chrome request for tab capture alone cannot use a broader
+        /// picker. A request listing screen or window can use those sources.
+        static func desktop(_ sources: [String]) -> Picker? {
+            for source in sources {
+                if source == "screen" { return .screen }
+                if source == "window" { return .window }
+            }
+            return nil
+        }
+    }
 
     private static func token() -> String? {
         var bytes = [UInt8](repeating: 0, count: 16)
@@ -108,10 +128,11 @@ final class ExtensionCapture: NSObject, WKScriptMessageHandlerWithReply, Observa
     /// From the extension's worker, which has no page to record in: the id is
     /// given now, and the recording starts when one of its pages hands it to
     /// getUserMedia (see `consume`).
-    func grant(for context: WKWebExtensionContext) async -> String {
-        guard ExtensionCapture.declares(context), await consent(context), let token = ExtensionCapture.token() else { return "" }
+    func grant(for context: WKWebExtensionContext, sources: [String]) async -> String {
+        guard let picker = Picker.desktop(sources), ExtensionCapture.declares(context),
+              await consent(context), let token = ExtensionCapture.token() else { return "" }
         grants = grants.filter { Date().timeIntervalSince($0.value.made) < 60 }
-        grants[token] = Grant(extensionID: context.uniqueIdentifier, made: Date())
+        grants[token] = Grant(extensionID: context.uniqueIdentifier, made: Date(), picker: picker)
         return token
     }
 
@@ -171,26 +192,33 @@ final class ExtensionCapture: NSObject, WKScriptMessageHandlerWithReply, Observa
             return ["error": "NotAllowedError", "message": "This offscreen document wasn't made to record"]
         }
         let video = body["video"] ?? true
-        // Which picker: a screen, or a window. Chrome's sources in order of
-        // preference, or getDisplayMedia's displaySurface.
-        let sources = body["sources"] as? [String] ?? []
-        let first = sources.first { $0 == "screen" || $0 == "window" || $0 == "tab" }
-        let surface = body["surface"] as? String
-        let window = first == "window" || first == "tab" || surface == "window" || surface == "browser"
+        let release = ExtensionPopup.shared.keepOpen(for: web)
+        defer { release?() }
         switch op {
         // chooseDesktopMedia, from a page: asked, and recorded right away in
         // that page, so a cancelled picker is an empty id, as in Chrome.
         case "choose", "display":
-            guard await consent(context), let token = ExtensionCapture.token() else {
-                return ["error": "NotAllowedError", "message": "Permission denied"]
+            let picker: Picker
+            if op == "choose" {
+                guard let requested = Picker.desktop(body["sources"] as? [String] ?? []) else {
+                    return ["error": "NotSupportedError", "message": "Moon supports screen and window recording. This extension requested an unsupported source."]
+                }
+                picker = requested
+            } else {
+                let surface = body["surface"] as? String
+                picker = surface == "window" || surface == "browser" ? .window : .screen
             }
-            return await record(in: web, token: token, video: video, window: window, context: context)
+            guard await consent(context), let token = ExtensionCapture.token() else {
+                return ["error": "NotAllowedError", "message": "Recording permission denied. Use Settings › Extensions › Ask Again to retry."]
+            }
+            return await record(in: web, token: token, video: video, picker: picker, context: context)
         // An id the worker was given, handed to getUserMedia in a page.
         case "consume":
-            guard let token = body["token"] as? String, let grant = grants.removeValue(forKey: token),
+            guard let token = body["token"] as? String, let grant = grants[token],
                   grant.extensionID == context.uniqueIdentifier, Date().timeIntervalSince(grant.made) < 60
             else { return ["error": "NotAllowedError", "message": "Invalid state"] }
-            return await record(in: web, token: token, video: video, window: window, context: context)
+            grants[token] = nil
+            return await record(in: web, token: token, video: video, picker: grant.picker, context: context)
         default:
             return ["error": "NotSupportedError", "message": "Unknown request"]
         }
@@ -200,23 +228,54 @@ final class ExtensionCapture: NSObject, WKScriptMessageHandlerWithReply, Observa
     /// Pages where Moon's own call is under way, and the picker it asks
     /// for (1 a screen, 2 a window): WebKit's question about recording, from
     /// an extension's page, is yes only for these (see ExtensionPageDelegate).
-    private var inFlight: [ObjectIdentifier: Int] = [:]
+    private var inFlight: [ObjectIdentifier: (picker: Picker, origin: URL)] = [:]
+    private var preparing: ObjectIdentifier?
 
     /// WebKit asking, for an extension's page, whether it may show the
     /// picker: WKDisplayCapturePermissionDecision, 0 no, 1 a screen, 2 a
     /// window (the same in the WebKit this runs on and in WebKit's main).
-    func displayDecision(for web: WKWebView) -> Int { inFlight[ObjectIdentifier(web)] ?? 0 }
+    func displayDecision(for web: WKWebView, frame: WKFrameInfo) -> Int {
+        guard frame.isMainFrame, let request = inFlight[ObjectIdentifier(web)],
+              frame.securityOrigin.protocol == request.origin.scheme,
+              frame.securityOrigin.host == request.origin.host else { return 0 }
+        return request.picker.rawValue
+    }
 
-    private func record(in web: WKWebView, token: String, video: Any, window: Bool, context: WKWebExtensionContext) async -> [String: Any] {
+    private func record(in web: WKWebView, token: String, video: Any, picker: Picker, context: WKWebExtensionContext) async -> [String: Any] {
+        let view = ObjectIdentifier(web)
+        guard preparing == nil else {
+            return ["error": "InvalidStateError", "message": "A screen or window picker is already open."]
+        }
+        preparing = view
+        defer { preparing = nil }
         // An offscreen document has no window: it is lent to the pill while
         // it records, so what makes WebKit count it as seen is what says it
         // is recording. A page in a tab is brought forward.
-        let lend = ExtensionOffscreen.reasons(of: web) != nil
-        if lend { await host(web) } else { await bringForward(web) }
-        inFlight[ObjectIdentifier(web)] = window ? 2 : 1
+        let offscreen = ExtensionOffscreen.reasons(of: web) != nil
+        let restoreFocus: (() -> Void)?
+        if offscreen {
+            lend(web)
+            restoreFocus = RecordingIndicator.shared.focusForDisplayPicker(web)
+        } else {
+            if !(await isFocused(web)) { bringForward(web) }
+            restoreFocus = nil
+        }
+        defer { restoreFocus?() }
+        guard await waitForFocus(in: web) else {
+            if offscreen { giveBack(web) }
+            return ["error": "InvalidStateError", "message": "Bring the extension’s recording view to the front and try again."]
+        }
+        let base = context.baseURL
+        guard context.isLoaded, Extensions.shared.contexts[context.uniqueIdentifier] === context,
+              web.url?.scheme == base.scheme, web.url?.host == base.host,
+              web.configuration.websiteDataStore.isPersistent else {
+            if offscreen { giveBack(web) }
+            return ["error": "AbortError", "message": "The extension's capture page is no longer available."]
+        }
+        inFlight[view] = (picker, base)
         let answer = await force(in: web, token: token, video: video, context: context)
-        inFlight[ObjectIdentifier(web)] = nil
-        if lend, answer["ok"] as? Bool != true { giveBack(web) }
+        inFlight[view] = nil
+        if offscreen, answer["ok"] as? Bool != true { giveBack(web) }
         return answer
     }
 
@@ -245,52 +304,58 @@ final class ExtensionCapture: NSObject, WKScriptMessageHandlerWithReply, Observa
     /// Lent for a request that may never start: given back if nothing is
     /// recording in it half a minute on.
     private func lendAwhile(_ web: WKWebView) {
-        guard !lent.contains(ObjectIdentifier(web)) else { return }
-        lent.insert(ObjectIdentifier(web))
-        lendings += 1
-        RecordingIndicator.shared.host(web)
+        guard lend(web) else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self, weak web] in
-            guard let self, let web, !ExtensionCapture.capturing(web) else { return }
+            guard let self, let web, self.preparing != ObjectIdentifier(web), !ExtensionCapture.capturing(web) else { return }
             self.giveBack(web)
         }
     }
 
-    /// How many times a page was lent, for the bench.
-    private var lendings = 0
-
-    private func host(_ web: WKWebView) async {
-        lent.insert(ObjectIdentifier(web))
+    @discardableResult
+    private func lend(_ web: WKWebView) -> Bool {
+        guard lent.insert(ObjectIdentifier(web)).inserted else { return false }
         lendings += 1
         RecordingIndicator.shared.host(web)
-        guard !Store.testing else { return }
-        for _ in 0..<20 {
-            if web.window?.isVisible == true,
-               (try? await web.evaluateJavaScript("document.visibilityState")) as? String == "visible" { return }
-            try? await Task.sleep(for: .milliseconds(100))
-        }
+        return true
     }
+
+    /// How many times a page was lent, for the bench.
+    private var lendings = 0
 
     private func giveBack(_ web: WKWebView) {
         guard lent.remove(ObjectIdentifier(web)) != nil else { return }
         RecordingIndicator.shared.release(web)
     }
 
-    /// WebKit won't start a recording in a page that isn't on screen. Brought
-    /// forward only after you said yes or just did something in Moon, and
-    /// never in a test run.
-    private func bringForward(_ web: WKWebView) async {
-        guard !Store.testing else { return }
-        for browser in Browsers.all {
-            guard let tab = browser.tab(for: web) else { continue }
+    /// Called only after the user authorizes the request. A hidden test run
+    /// keeps its windows hidden.
+    private func bringForward(_ web: WKWebView) {
+        guard !Store.testing || !NSApp.isHidden else { return }
+        if ExtensionPopup.shared.focusForDisplayPicker(web) { return }
+        if let browser = Browsers.all.first(where: { $0.tab(for: web) != nil }),
+           let tab = browser.tab(for: web) {
             browser.select(tab)
             Browsers.show(browser)
-            break
         }
+        guard let window = web.window, window.isVisible else { return }
+        NSApp.activate()
+        if !window.isKeyWindow { window.makeKey() }
+        window.makeFirstResponder(web)
+    }
+
+    private func waitForFocus(in web: WKWebView) async -> Bool {
         for _ in 0..<20 {
-            if web.window?.isVisible == true, web.window?.occlusionState.contains(.visible) == true,
-               (try? await web.evaluateJavaScript("document.visibilityState")) as? String == "visible" { return }
+            if await isFocused(web) { return true }
             try? await Task.sleep(for: .milliseconds(100))
         }
+        return false
+    }
+
+    private func isFocused(_ web: WKWebView) async -> Bool {
+        // A popover's window can report non-visible while WebKit's document
+        // is frontmost. Use WebKit's own readiness check for both surfaces.
+        guard web.window != nil else { return false }
+        return (try? await web.evaluateJavaScript("document.visibilityState === 'visible' && document.hasFocus()")) as? Bool == true
     }
 
     // MARK: - what is recording
@@ -493,6 +558,6 @@ final class ExtensionPageDelegate: NSObject, WKUIDelegate {
     @objc(_webView:requestDisplayCapturePermissionForOrigin:initiatedByFrame:withSystemAudio:decisionHandler:)
     func displayCapture(_ web: WKWebView, origin: WKSecurityOrigin, frame: WKFrameInfo, systemAudio: Bool,
                         decisionHandler: @escaping (Int) -> Void) {
-        MainActor.assumeIsolated { decisionHandler(ExtensionCapture.shared.displayDecision(for: web)) }
+        MainActor.assumeIsolated { decisionHandler(ExtensionCapture.shared.displayDecision(for: web, frame: frame)) }
     }
 }

@@ -80,7 +80,7 @@ struct ExtensionsPage: View {
                     Card {
                         ForEach(Array(extensions.installed.enumerated()), id: \.element.id) { index, item in
                             if index > 0 { Rule() }
-                            Row(item: item, extensions: extensions)
+                            Row(item: item, extensions: extensions, browser: browser)
                         }
                     }
                     Text("Each extension stays out of private tabs until you allow it in its … menu. One you allow can tell which tabs are private, but may still keep what you visit in them.")
@@ -106,20 +106,24 @@ struct ExtensionsPage: View {
         }
     }
 
-    /// The extensions you let record your screen, each one to take back.
+    /// Recent recording decisions, with a way to ask again after a denial.
     @available(macOS 15.4, *)
     private struct Recorders: View {
         @ObservedObject private var capture = ExtensionCapture.shared
 
         var body: some View {
-            let ids = ExtensionCapture.allowedIDs
+            let denied = Set(capture.refusedIDs)
+            let ids = Set(ExtensionCapture.allowedIDs).union(denied).sorted()
             if !ids.isEmpty {
                 Card {
                     VStack(spacing: 0) {
                         ForEach(Array(ids.enumerated()), id: \.element) { index, id in
                             if index > 0 { Rule() }
-                            Line(Browser.extensionName(id), "Can record your screen — macOS asks what to share each time") {
-                                Pill("Remove") { ExtensionCapture.forget(id) }
+                            let blocked = denied.contains(id)
+                            Line(Browser.extensionName(id), blocked
+                                 ? "Screen recording was denied in Moon"
+                                 : "Can ask macOS what to share each time") {
+                                Pill(blocked ? "Ask Again" : "Remove") { ExtensionCapture.forget(id) }
                             }
                         }
                     }
@@ -132,6 +136,7 @@ struct ExtensionsPage: View {
     private struct Row: View {
         let item: Installed
         @ObservedObject var extensions: Extensions
+        let browser: Browser
         @State private var hovering = false
 
         var body: some View {
@@ -154,7 +159,7 @@ struct ExtensionsPage: View {
                         .font(.system(size: 11.5))
                         .foregroundStyle(Palette.muted)
                         .lineLimit(1)
-                        .help(item.source ?? "")
+                        .help(extensions.errors[item.id]?.last ?? item.source ?? "")
                 }
                 Spacer(minLength: 8)
                 // Five pills don't fit beside the name in a settings page's
@@ -193,7 +198,7 @@ struct ExtensionsPage: View {
                 }
             }
             if context?.optionsPageURL != nil {
-                Button("Options") { extensions.openOptions(item.id) }
+                Button("Options") { extensions.openOptions(item.id, in: browser) }
             }
             if item.source != nil || !item.fromStore {
                 Button("Reload") { extensions.reload(item.id) }
@@ -223,12 +228,17 @@ struct ExtensionsPage: View {
 
         private func detail(_ context: WKWebExtensionContext?) -> String {
             var parts = ["Version \(item.version)", item.fromStore ? "Chrome Web Store" : folder]
-            if item.enabled, context == nil { parts.append("couldn't start") }
+            if item.enabled, context == nil {
+                if let problem = extensions.errors[item.id]?.last { parts.append(problem) }
+                else { parts.append(extensions.started ? "Couldn't start" : "Starting…") }
+            }
             if extensions.newTabPageID == item.id {
                 parts.append("shows in new tabs")
             }
             if context?.hasAccessToPrivateData == true { parts.append("allowed in private tabs") }
-            if let errors = context?.errors, !errors.isEmpty { parts.append("\(errors.count) warning\(errors.count == 1 ? "" : "s")") }
+            if let errors = context?.errors, !errors.isEmpty {
+                parts.append("\(errors.count) warning\(errors.count == 1 ? "" : "s")")
+            }
             return parts.joined(separator: " · ")
         }
     }

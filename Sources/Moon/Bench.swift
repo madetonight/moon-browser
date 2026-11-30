@@ -3356,7 +3356,7 @@ final class Bench {
                 browser.tabDraft = text
             }
             if request["finishedit"] as? Bool == true { browser.finishTabEdit() }
-            if #available(macOS 15.4, *), let on = request["extensions"] as? Bool { Extensions.shared.menuOpen = on }
+            if let on = request["extensions"] as? Bool { browser.extensionsMenuOpen = on }
             answer(["ok": true])
 
         case "sidepanel":
@@ -3980,7 +3980,7 @@ final class Bench {
             answer(["started": true])
         case "ext-press":
             guard let id = request["id"] as? String else { answer(["error": "ext-press needs an id"]); return }
-            extensions.press(id)
+            extensions.press(id, in: browser)
             answer(["pressed": true])
         case "ext-enable":
             guard let id = request["id"] as? String else { answer(["error": "ext-enable needs an id"]); return }

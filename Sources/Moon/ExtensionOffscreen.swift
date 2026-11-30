@@ -266,7 +266,7 @@ final class ExtensionOffscreen: NSObject, WKNavigationDelegate, WKUIDelegate, WK
     @objc(_webView:requestDisplayCapturePermissionForOrigin:initiatedByFrame:withSystemAudio:decisionHandler:)
     func displayCapture(_ web: WKWebView, origin: WKSecurityOrigin, frame: WKFrameInfo, systemAudio: Bool,
                         decisionHandler: @escaping (Int) -> Void) {
-        decisionHandler(ExtensionCapture.shared.displayDecision(for: web))
+        decisionHandler(ExtensionCapture.shared.displayDecision(for: web, frame: frame))
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {

@@ -79,6 +79,13 @@ final class TabCaptureTests: XCTestCase {
         XCTAssertTrue(browser.tabs.isEmpty)
     }
 
+    func testExtensionDesktopCaptureHonorsRequestedSources() {
+        XCTAssertNil(ExtensionCapture.Picker.desktop(["tab", "audio"]))
+        XCTAssertEqual(ExtensionCapture.Picker.desktop(["tab", "window", "screen"]), .window)
+        XCTAssertEqual(ExtensionCapture.Picker.desktop(["screen", "window"]), .screen)
+        XCTAssertNil(ExtensionCapture.Picker.desktop([]))
+    }
+
     private func capture() async throws -> Tab {
         let configuration = Web.configuration(shy: true)
         // Refuse to use real hardware if WebKit removes its mock-device seam.

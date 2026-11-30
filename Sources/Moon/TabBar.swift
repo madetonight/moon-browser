@@ -163,7 +163,7 @@ struct TabBar: View {
                         // Only while a download is running, and a moment after.
                         FetchDoor(browser: browser, fetches: browser.fetches)
                         TranslationDoor(browser: browser, arrowEdge: .bottom)
-                        ExtensionSlot()
+                        ExtensionSlot(browser: browser)
                         if !browser.prefs.navigationLeft {
                             Helm(browser: browser).padding(.trailing, 8)
                         }
