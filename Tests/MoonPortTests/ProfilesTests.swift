@@ -1,3 +1,5 @@
+import AppKit
+import ImageIO
 import XCTest
 @testable import Moon
 
@@ -98,6 +100,23 @@ final class ProfilesTests: XCTestCase {
         XCTAssertFalse(Profiles.history(made.id).everything().contains { $0.url == url }, "a deleted profile's history is not read back")
     }
 
+    func testDeletingASpaceRetiresPendingSessionWrites() {
+        let space = UUID()
+        let file = Store.file("session-\(space.uuidString).json")
+        let encodingStarted = DispatchSemaphore(value: 0)
+        let finishEncoding = DispatchSemaphore(value: 0)
+        Disk.write(file) {
+            encodingStarted.signal()
+            _ = finishEncoding.wait(timeout: .now() + 4)
+            return Data(#"{"tabs":[],"active":0}"#.utf8)
+        }
+        XCTAssertEqual(encodingStarted.wait(timeout: .now() + 2), .success)
+        Session.erase(space: space)
+        finishEncoding.signal()
+        Disk.drain()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+    }
+
     func testProfileEditsPersistWithoutChangingItsIdentity() throws {
         let legacy = try JSONSerialization.data(withJSONObject: [
             "id": Profile.personalID.uuidString,
@@ -122,6 +141,45 @@ final class ProfilesTests: XCTestCase {
     func testProfileAndPrintDefaultsHaveSeparateShortcuts() {
         XCTAssertEqual(Command.named("file.newProfile")?.defaultKey, KeyCombo("p"))
         XCTAssertEqual(Command.named("file.print")?.defaultKey, KeyCombo("p", option: true))
+    }
+
+    func testProfileAvatarIsLocalToItsProfileAndCanBeReplacedOrRemoved() throws {
+        let profiles = Profiles.shared
+        let work = profiles.add(named: "Avatar Work")
+        let home = profiles.add(named: "Avatar Home")
+        defer { deleteFixture(work.id); deleteFixture(home.id) }
+        let source = Store.file("source-avatar-\(work.id.uuidString).jpg")
+        defer { try? FileManager.default.removeItem(at: source) }
+        let rep = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 240, pixelsHigh: 90,
+                                                bitsPerSample: 8, samplesPerPixel: 3, hasAlpha: false, isPlanar: false,
+                                                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+        rep.setColor(.blue, atX: 120, y: 45)
+        try XCTUnwrap(rep.representation(using: .jpeg, properties: [:])).write(to: source)
+        let png = try XCTUnwrap(ProfilePhoto.thumbnail(from: source))
+        let decoded = try XCTUnwrap(CGImageSourceCreateWithData(png as CFData, nil))
+        let square = try XCTUnwrap(CGImageSourceCreateImageAtIndex(decoded, 0, nil))
+        XCTAssertEqual(square.width, 128)
+        XCTAssertEqual(square.height, 128)
+
+        XCTAssertNil(profiles.avatar(for: work.id))
+        try profiles.setAvatar(png, for: work.id)
+        try FileManager.default.removeItem(at: source)
+        XCTAssertNotNil(profiles.avatar(for: work.id))
+        XCTAssertNil(profiles.avatar(for: home.id))
+        let saved = ProfilePhoto.file(for: work.id)
+        XCTAssertEqual(try Data(contentsOf: saved), png)
+        XCTAssertNotNil(NSImage(contentsOf: saved))
+
+        let old = try XCTUnwrap(profiles.avatar(for: work.id))
+        try profiles.setAvatar(png, for: work.id)
+        XCTAssertFalse(profiles.avatar(for: work.id) === old)
+        try profiles.setAvatar(nil, for: work.id)
+        XCTAssertNil(profiles.avatar(for: work.id))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: saved.path))
+
+        try profiles.setAvatar(png, for: home.id)
+        deleteFixture(home.id)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: ProfilePhoto.file(for: home.id).path))
     }
 
     func testEmailLinksBelongToTheirProfileAndCanBeRemoved() throws {

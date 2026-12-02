@@ -51,6 +51,7 @@ final class Browser: NSObject, ObservableObject {
         }
     }
     private var tabsByID: [Tab.ID: Tab] = [:]
+    func tab(id: Tab.ID) -> Tab? { tabsByID[id] }
     /// Tabs picked with Command or Shift. The active page remains where it is.
     @Published private(set) var selectedTabIDs: Set<Tab.ID> = []
     private var selectionAnchor: Tab.ID?
@@ -2113,10 +2114,11 @@ final class Browser: NSObject, ObservableObject {
         let shown = record?.space ?? Store.settings.string(forKey: "space.current").flatMap(UUID.init) ?? Space.firstID
         let profile = Spaces.profile(of: shown)
         profileID = profile
-        spaces = Spaces.read(profile: profile)
+        let profileSpaces = Spaces.read(profile: profile)
+        spaces = profileSpaces
         history = Profiles.history(profile)
         bookmarks = Profiles.bookmarks(profile)
-        spaceID = Spaces.read(profile: profile).first?.id ?? Space.firstID
+        spaceID = profileSpaces.first?.id ?? Space.firstID
         super.init()
         let first = !Browser.booted
         Browser.booted = true
@@ -2305,9 +2307,8 @@ final class Browser: NSObject, ObservableObject {
     func restoreSession() {
         if ghostWindow { if tabs.isEmpty { newShyTab() }; return }
         let saved = readRow(spaceID)
-        tabGroups = (saved.groups ?? []).filter { group in
-            saved.tabs.contains { $0.groupID == group.id }
-        }
+        let savedGroups = Set(saved.tabs.compactMap(\.groupID))
+        tabGroups = (saved.groups ?? []).filter { savedGroups.contains($0.id) }
         let restored = restoreRow(saved, space: spaceID, groups: tabGroups)
         splits = restored.splits
         tabs += restored.tabs
@@ -2327,10 +2328,12 @@ final class Browser: NSObject, ObservableObject {
         if #available(macOS 15.4, *), NSApp.isHidden, Extensions.shared.starting {
             Extensions.shared.whenStarted(within: 1.5) { [weak self] in
                 guard let self else { return }
-                for tab in self.tabs where self.visibleTabIDs.contains(tab.id) { _ = tab.wake() }
+                let visible = self.visibleTabIDs
+                for tab in self.tabs where visible.contains(tab.id) { _ = tab.wake() }
             }
         } else {
-            for tab in tabs where visibleTabIDs.contains(tab.id) { _ = tab.wake() }
+            let visible = visibleTabIDs
+            for tab in tabs where visible.contains(tab.id) { _ = tab.wake() }
         }
     }
 
@@ -2993,7 +2996,8 @@ final class Browser: NSObject, ObservableObject {
     /// ones, and those saved but not brought up this time.
     func allRows() -> [String: Session.Shape] {
         var rows: [String: Session.Shape] = [:]
-        for space in spaces {
+        // Live and parked rows already hold their newest state in memory.
+        for space in spaces where space.id != spaceID && parked[space.id] == nil {
             let saved = readRow(space.id)
             if !saved.tabs.isEmpty { rows[space.id.uuidString] = saved }
         }
@@ -3090,8 +3094,9 @@ final class Browser: NSObject, ObservableObject {
         if let id, let at = tabs.firstIndex(where: { $0.id == id }), indices[id] == nil {
             active = tabs[at].isBlank && !tabs[at].shy ? -1 : max(0, tabs[..<at].filter(kept).count - 1)
         }
-        let keptGroups = groups?.filter { group in
-            entries.contains { $0.groupID == group.id }
+        let keptGroups = groups.map { groups in
+            let used = Set(entries.compactMap(\.groupID))
+            return groups.filter { used.contains($0.id) }
         }
         // Only a pair that is whole in the file: one with an empty page, or
         // a private one, isn't written, and its other page comes back alone.

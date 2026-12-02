@@ -1,5 +1,7 @@
 import AppKit
+import ImageIO
 import SwiftUI
+import UniformTypeIdentifiers
 import WebKit
 
 // Profiles: whole separate browsers in one app, as in Chrome, Safari and
@@ -107,12 +109,48 @@ struct ProfileEmailAccount: Codable, Equatable {
     }
 }
 
+enum ProfilePhoto {
+    static func file(for id: UUID) -> URL {
+        Store.file("ProfileAvatars").appendingPathComponent("\(id.uuidString).png")
+    }
+
+    /// Keep only a small, centered image. Re-encoding drops the original
+    /// file's metadata, including camera location and capture time.
+    static func thumbnail(from url: URL) -> Data? {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: 512,
+              ] as CFDictionary) else { return nil }
+        let shorter = min(image.width, image.height)
+        let crop = CGRect(x: (image.width - shorter) / 2, y: (image.height - shorter) / 2, width: shorter, height: shorter)
+        let size = 128
+        guard let square = image.cropping(to: crop),
+              let canvas = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
+                                     space: CGColorSpaceCreateDeviceRGB(),
+                                     bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        canvas.interpolationQuality = .high
+        canvas.draw(square, in: CGRect(x: 0, y: 0, width: size, height: size))
+        let bytes = NSMutableData()
+        guard let normalized = canvas.makeImage(),
+              let output = CGImageDestinationCreateWithData(bytes, UTType.png.identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(output, normalized, nil)
+        return CGImageDestinationFinalize(output) ? bytes as Data : nil
+    }
+}
+
 @MainActor
 final class Profiles: ObservableObject {
     static let shared = Profiles()
 
     /// Every profile, Personal first.
     @Published private(set) var list: [Profile]
+    // Cache both loaded photos and missing files. Rendering the sidebar
+    // never needs to recheck the filesystem on tab or hover updates.
+    private var avatars: [UUID: NSImage?] = [:]
 
     private init() { list = Profiles.read() }
 
@@ -227,6 +265,33 @@ final class Profiles: ObservableObject {
         write()
     }
 
+    func avatar(for id: UUID) -> NSImage? {
+        if let cached = avatars[id] { return cached }
+        let photo = NSImage(contentsOf: ProfilePhoto.file(for: id))
+        avatars[id] = .some(photo)
+        return photo
+    }
+
+    func setAvatar(_ png: Data?, for id: UUID) throws {
+        guard list.contains(where: { $0.id == id }) else { return }
+        let file = ProfilePhoto.file(for: id)
+        let files = FileManager.default
+        let image: NSImage?
+        if let png {
+            guard let decoded = NSImage(data: png) else { throw CocoaError(.fileReadCorruptFile) }
+            try files.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true,
+                                      attributes: [.posixPermissions: 0o700])
+            try png.write(to: file, options: .atomic)
+            try? files.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+            image = decoded
+        } else {
+            if files.fileExists(atPath: file.path) { try files.removeItem(at: file) }
+            image = nil
+        }
+        objectWillChange.send()
+        avatars[id] = .some(image)
+    }
+
     /// A profile and all it holds, gone: its windows close, its spaces go
     /// with their tabs and pins, and its cookies, sign-ins, site data,
     /// history and bookmarks are erased from this Mac. Personal stays.
@@ -254,6 +319,8 @@ final class Profiles: ObservableObject {
         eraseWebsiteStore(Profiles.stores.removeValue(forKey: id), id)
         Profiles.histories.removeValue(forKey: id)?.retire()
         Profiles.bookmarkLists.removeValue(forKey: id)?.retire()
+        avatars.removeValue(forKey: id)
+        Disk.remove(ProfilePhoto.file(for: id), now: true)
         Orbit.shared.clear(profile: id)
         // Never opened this run: their files go all the same.
         for name in ["history-\(id.uuidString).json", "bookmarks-\(id.uuidString).json"] {
@@ -297,6 +364,10 @@ extension Browsers {
         let browser = open(profile: id)
         // A separately signed-in space must not receive the profile's account.
         if browser.space.sharesSignIns != true { browser.enter(profile.home) }
+        if let existing = browser.tabs.first(where: { !$0.shy && !$0.bench && ($0.pending ?? $0.address) == address }) {
+            browser.select(existing)
+            return
+        }
         browser.open(address, foreground: true)
     }
 }
@@ -329,7 +400,7 @@ struct ProfileBadge: View {
                         .foregroundStyle(hovering ? Palette.ink : Palette.muted)
                 } else {
                     HStack(spacing: 6) {
-                        ProfileAvatar(profile: profile, size: 19)
+                        ProfileAvatar(profile: profile, photo: profiles.avatar(for: profile.id), size: 19)
                         if showsName {
                             Text(profile.name)
                                 .font(.system(size: 11, weight: .medium))
@@ -362,17 +433,25 @@ struct ProfileBadge: View {
 
 private struct ProfileAvatar: View {
     let profile: Profile
+    let photo: NSImage?
     let size: CGFloat
 
     var body: some View {
         let color = profile.avatarAccent.color
-        Text(String(profile.name.prefix(1)).uppercased())
-            .font(.system(size: size * 0.52, weight: .semibold))
-            .foregroundStyle(Palette.ink)
-            .frame(width: size, height: size)
-            .background(color.opacity(0.20), in: Circle())
-            .overlay(Circle().strokeBorder(color.opacity(0.48), lineWidth: 1))
-            .accessibilityHidden(true)
+        Group {
+            if let photo {
+                Image(nsImage: photo).resizable().scaledToFill()
+            } else {
+                Text(String(profile.name.prefix(1)).uppercased())
+                    .font(.system(size: size * 0.52, weight: .semibold))
+                    .foregroundStyle(Palette.ink)
+            }
+        }
+        .frame(width: size, height: size)
+        .background(color.opacity(0.20), in: Circle())
+        .clipShape(Circle())
+        .overlay(Circle().strokeBorder(color.opacity(0.48), lineWidth: 1))
+        .accessibilityHidden(true)
     }
 }
 
@@ -430,6 +509,31 @@ enum ProfileMenu {
         destination.show(InternalPage(.settings, SettingsPanel.Page.profiles.rawValue))
     }
 
+    static func chooseAvatar(for id: UUID, in browser: Browser) {
+        guard let window = browser.window, window.attachedSheet == nil else { return }
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image]
+        panel.prompt = "Choose Photo"
+        panel.beginSheetModal(for: window) { [weak browser] result in
+            guard result == .OK, let url = panel.url else { return }
+            Task { @MainActor in
+                guard let png = await Task.detached(priority: .userInitiated, operation: {
+                    ProfilePhoto.thumbnail(from: url)
+                }).value else {
+                    browser?.announce("Moon couldn’t read that image")
+                    return
+                }
+                do { try Profiles.shared.setAvatar(png, for: id) }
+                catch { browser?.announce("Moon couldn’t save the profile photo") }
+            }
+        }
+    }
+
+    static func removeAvatar(for id: UUID, in browser: Browser) {
+        do { try Profiles.shared.setAvatar(nil, for: id) }
+        catch { browser.announce("Moon couldn’t remove the profile photo") }
+    }
+
     /// Its name, then a window of its own.
     static func askNew(in browser: Browser) {
         guard browser.window?.attachedSheet == nil else { return }
@@ -444,16 +548,19 @@ enum ProfileMenu {
 // MARK: - Settings
 
 struct ProfileList: View {
-    let currentID: UUID
+    let browser: Browser
     @ObservedObject private var profiles = Profiles.shared
     @State private var editingAccount: Profile?
 
     var body: some View {
-        if profiles.several || profiles.profile(Profile.personalID).emailAccount != nil {
+        if profiles.several || profiles.profile(Profile.personalID).emailAccount != nil
+            || profiles.avatar(for: Profile.personalID) != nil {
             VStack(spacing: 0) {
                 ForEach(profiles.list) { profile in
                     Rule(inset: 14)
-                    ProfileRow(profile: profile, current: profile.id == currentID) { editingAccount = profile }
+                    ProfileRow(profile: profile, photo: profiles.avatar(for: profile.id), browser: browser) {
+                        editingAccount = profile
+                    }
                 }
             }
             .sheet(item: $editingAccount) { profile in
@@ -465,12 +572,13 @@ struct ProfileList: View {
 
 private struct ProfileRow: View {
     let profile: Profile
-    let current: Bool
+    let photo: NSImage?
+    let browser: Browser
     let editAccount: () -> Void
 
     var body: some View {
         HStack(spacing: 10) {
-            ProfileAvatar(profile: profile, size: 28)
+            ProfileAvatar(profile: profile, photo: photo, size: 28)
             VStack(alignment: .leading, spacing: 2) {
                 Text(profile.name).font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Palette.ink)
@@ -488,7 +596,7 @@ private struct ProfileRow: View {
                 }
             }
             Spacer(minLength: 4)
-            if !current {
+            if profile.id != browser.profileID {
                 Pill("Switch") { Browsers.open(profile: profile.id) }
                     .accessibilityLabel("Switch to \(profile.name)")
             }
@@ -503,6 +611,12 @@ private struct ProfileRow: View {
                     Ask.name("Rename Profile", placeholder: profile.name, initial: profile.name, confirm: "Rename") {
                         Profiles.shared.rename(profile.id, to: $0)
                     }
+                }
+                Button(photo == nil ? "Choose Avatar Photo…" : "Change Avatar Photo…") {
+                    ProfileMenu.chooseAvatar(for: profile.id, in: browser)
+                }
+                if photo != nil {
+                    Button("Remove Avatar Photo") { ProfileMenu.removeAvatar(for: profile.id, in: browser) }
                 }
                 Menu("Avatar Color") {
                     ForEach(Profile.Accent.allCases, id: \.self) { accent in

@@ -410,14 +410,17 @@ final class Extensions: NSObject, ObservableObject {
     private func follow(_ tabs: [Tab], in browser: Browser) {
         let key = ObjectIdentifier(browser)
         let order = orders[key] ?? []
-        let oldOrders = visibleOrders(order)
         let now = tabs.filter(seen)
         let ids = now.map(\.id)
-        let gone = order.filter { !ids.contains($0) }
+        guard ids != order else { return }
+        let previous = Set(order)
+        let present = Set(ids)
+        let oldOrders = visibleOrders(order)
+        let gone = order.filter { !present.contains($0) }
         for id in gone {
             // Moved to another window rather than closed: that window says
             // so when it takes it (see below).
-            if Browsers.all.contains(where: { $0 !== browser && $0.tabs.contains { $0.id == id } }) {
+            if Browsers.all.contains(where: { $0 !== browser && $0.tab(id: id) != nil }) {
                 inTransit[id] = (key, oldOrders)
                 continue
             }
@@ -429,7 +432,7 @@ final class Extensions: NSObject, ObservableObject {
             adapters[id] = nil
             watching[id] = nil
         }
-        for tab in now where !order.contains(tab.id) {
+        for tab in now where !previous.contains(tab.id) {
             let from = inTransit.removeValue(forKey: tab.id)
                 ?? orders.first(where: { $0.key != key && $0.value.contains(tab.id) })
                     .map { ($0.key, visibleOrders($0.value)) }
@@ -450,14 +453,17 @@ final class Extensions: NSObject, ObservableObject {
         }
         // Moves: anything whose position changed among the ones that stayed,
         // in each extension's own count.
-        let present = Set(ids)
         for context in contexts.values {
             let oldOrder = oldOrders[context.uniqueIdentifier] ?? []
             let stayed = oldOrder.filter(present.contains)
-            let current = visibleTabs(of: browser, for: context).map(\.id)
+            let current = now.filter { seen($0, for: context) }.map(\.id)
             let kept = Set(stayed)
-            for (id, now) in zip(stayed, current.filter(kept.contains)) where id != now {
-                if let adapter = adapters[id], let oldIndex = oldOrder.firstIndex(of: id), current.firstIndex(of: id) != oldIndex {
+            let currentKept = current.filter(kept.contains)
+            guard stayed != currentKept else { continue }
+            let oldPositions = Dictionary(uniqueKeysWithValues: oldOrder.enumerated().map { ($1, $0) })
+            let positions = Dictionary(uniqueKeysWithValues: current.enumerated().map { ($1, $0) })
+            for (id, now) in zip(stayed, currentKept) where id != now {
+                if let adapter = adapters[id], let oldIndex = oldPositions[id], positions[id] != oldIndex {
                     context.didMoveTab(adapter, from: oldIndex, in: window(of: browser))
                 }
             }
@@ -482,8 +488,8 @@ final class Extensions: NSObject, ObservableObject {
     }
 
     private func activated(from old: Tab.ID?, to new: Tab.ID?, in browser: Browser) {
-        guard let new, let tab = browser.tabs.first(where: { $0.id == new }), seen(tab) else { return }
-        let previous = old.flatMap { id in browser.tabs.first(where: { $0.id == id }) }
+        guard !contexts.isEmpty, let new, let tab = browser.tab(id: new), seen(tab) else { return }
+        let previous = old.flatMap(browser.tab(id:))
         for context in contexts.values where seen(tab, for: context) {
             let visiblePrevious = previous.flatMap { seen($0, for: context) ? adapter(for: $0) : nil }
             context.didActivateTab(adapter(for: tab), previousActiveTab: visiblePrevious)
@@ -1453,12 +1459,14 @@ final class Extensions: NSObject, ObservableObject {
     static let menuAnchor = "__menu"
 
     /// One per loaded extension that has something to press, in install order.
-    func buttons(in browser: Browser?) -> [Button] {
+    func buttons(in browser: Browser?, pinnedOnly: Bool = false, limit: Int = .max) -> [Button] {
+        guard limit > 0 else { return [] }
         _ = actionsChanged
-        return installed.compactMap { item in
+        var result: [Button] = []
+        for item in installed where !pinnedOnly || item.pinned == true {
             guard let context = contexts[item.id], !((browser?.ghostWindow ?? false) && !context.hasAccessToPrivateData),
-                  let action = context.action(for: browser.flatMap { activeAdapter(of: $0, for: context) }) else { return nil }
-            return Button(
+                  let action = context.action(for: browser.flatMap { activeAdapter(of: $0, for: context) }) else { continue }
+            result.append(Button(
                 id: item.id,
                 name: item.name,
                 label: action.label.isEmpty ? item.name : action.label,
@@ -1466,8 +1474,10 @@ final class Extensions: NSObject, ObservableObject {
                 badge: action.badgeText,
                 enabled: action.isEnabled,
                 pinned: item.pinned ?? false
-            )
+            ))
+            if result.count == limit { break }
         }
+        return result
     }
 
     /// When you last clicked each extension's button or its line in the
@@ -2049,7 +2059,7 @@ private struct ExtensionButtons: View {
     var body: some View {
         if alwaysVisible || !extensions.installed.isEmpty {
             HStack(spacing: 2) {
-                ForEach(extensions.buttons(in: browser).filter(\.pinned).prefix(room ?? .max)) { button in
+                ForEach(extensions.buttons(in: browser, pinnedOnly: true, limit: room ?? .max)) { button in
                     ActionButton(button: button) { extensions.press(button.id, in: browser) }
                         .background(Anchor(id: button.id))
                         .contextMenu { ExtensionActions(id: button.id, name: button.name, extensions: extensions, browser: browser) }

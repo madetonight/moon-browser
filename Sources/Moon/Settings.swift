@@ -757,7 +757,7 @@ struct SettingsPanel: View {
                 .padding(.leading, SettingsPanel.textInset - 14)
         case "profiles":
             if !searched {
-                ProfileList(currentID: browser.profileID)
+                ProfileList(browser: browser)
             }
         case "pages.120":
             if !searched, PageTranslator.available, !prefs.translateAlways.isEmpty {

@@ -140,12 +140,11 @@ enum WhatsNew {
 
     /// Only the current release is shown. Release preparation verifies its version.
     static let notes: [Notes] = [
-        Notes(version: "0.4.25", date: "30 November 2026",
-              headline: "Extension popups and recording",
-              new: [],
-              better: ["Settings → Extensions shows startup errors and lets you retry a denied recording request."],
-              fixed: ["Extension popups open from the window you clicked.",
-                      "Moon brings the recording view into focus after you approve a screen or window capture request."])
+        Notes(version: "0.4.26", date: "1 December 2026",
+              headline: "A photo for each profile",
+              new: ["Choose a profile photo from its menu in Settings → Profiles. It appears in Settings and on that profile’s switcher button."],
+              better: ["Moon does less work when saving window sessions and updating extension buttons."],
+              fixed: ["A queued session save can no longer recreate a deleted space’s session file."])
     ]
 }
 

@@ -97,7 +97,7 @@ enum Session {
 
     static func erase(space: UUID) {
         guard space != Space.firstID else { return }
-        try? FileManager.default.removeItem(at: file(space))
+        Disk.remove(file(space), now: true)
     }
 
     static func read(space: UUID = Space.firstID) -> Shape {
