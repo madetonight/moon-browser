@@ -102,7 +102,7 @@ private struct MoonGlassSurface: View {
     }
 }
 
-struct MoonDesktopBackdrop: NSViewRepresentable {
+private struct MoonDesktopBackdrop: NSViewRepresentable {
     func makeNSView(context: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()
         view.material = .underWindowBackground
@@ -114,61 +114,69 @@ struct MoonDesktopBackdrop: NSViewRepresentable {
     func updateNSView(_ view: NSVisualEffectView, context: Context) {}
 }
 
-/// One optical surface, with a stable reading tone composited over macOS glass.
-/// A docked sidebar can borrow the window's glass. A revealed sidebar samples
-/// the page beneath it and has its own rounded contour.
+/// The docked glass looks through the window to the desktop. SwiftUI glass
+/// lets the sidebar that slides out refract the page it sits over.
 struct SidebarLiquidGlass: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
     let floating: Bool
-    let onRight: Bool
-    let refracts: Bool
 
     var body: some View {
-        let dark = scheme == .dark
         let shape = RoundedRectangle(cornerRadius: floating ? SidebarSurface.radius : 0, style: .continuous)
-        let reflection = Color(red: 0.64, green: 0.77, blue: 0.98)
-        let tone = dark ? Color(red: 0.071, green: 0.091, blue: 0.131)
-                        : Color(red: 0.956, green: 0.970, blue: 0.997)
-        let readingTone = contrast == .increased
-            ? [tone.opacity(0.94), tone.opacity(0.94), tone.opacity(0.94)]
-            : [tone.opacity(0.73), tone.opacity(0.80), tone.opacity(0.74)]
-
+        let dark = scheme == .dark
+        // Keep bright pages and desktop windows readable through Dark
+        // appearance without introducing a color cast.
+        let opacity = dark ? 0.45 : 0.24
+        let veil = (dark ? Color.black : Color.white)
+            .opacity(contrast == .increased ? 0.83 : opacity)
         ZStack {
-            if refracts {
-                Color.clear
-                    .glassEffect(.regular, in: shape)
-            }
-            shape.fill(
-                LinearGradient(colors: readingTone,
-                               startPoint: onRight ? .topTrailing : .topLeading,
-                               endPoint: onRight ? .bottomLeading : .bottomTrailing)
-            )
-            shape.fill(
-                RadialGradient(colors: [reflection.opacity(dark ? 0.14 : 0.13), .clear],
-                               center: onRight ? .topTrailing : .topLeading,
-                               startRadius: 8, endRadius: 270)
-            )
             if floating {
-                shape.strokeBorder(
-                    LinearGradient(colors: [.white.opacity(dark ? 0.35 : 0.94),
-                                             reflection.opacity(dark ? 0.10 : 0.28),
-                                             .white.opacity(dark ? 0.07 : 0.57)],
-                                   startPoint: .top, endPoint: .bottom),
-                    lineWidth: 1
-                )
+                shape.fill(.ultraThinMaterial)
+                Color.clear.glassEffect(contrast == .increased ? .regular : .clear, in: shape)
             } else {
-                Rectangle()
-                    .fill(LinearGradient(colors: [.white.opacity(dark ? 0.29 : 0.9),
-                                                  reflection.opacity(dark ? 0.06 : 0.30),
-                                                  .clear],
-                                         startPoint: .top, endPoint: .bottom))
-                    .frame(width: 1)
-                    .frame(maxWidth: .infinity, alignment: onRight ? .leading : .trailing)
+                DockedSidebarGlass(increasedContrast: contrast == .increased)
             }
+            shape.fill(veil)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+private struct DockedSidebarGlass: NSViewRepresentable {
+    let increasedContrast: Bool
+
+    func makeNSView(context: Context) -> Surface {
+        Surface()
+    }
+
+    func updateNSView(_ surface: Surface, context: Context) {
+        let style: NSGlassEffectView.Style = increasedContrast ? .regular : .clear
+        if surface.glass.style != style { surface.glass.style = style }
+    }
+
+    final class Surface: NSView {
+        let glass = NSGlassEffectView()
+
+        init() {
+            super.init(frame: .zero)
+            // Diffuse the desktop once so that its text does not compete
+            // with the tab labels. The HUD material still passes its colors.
+            let backdrop = NSVisualEffectView(frame: bounds)
+            backdrop.material = .hudWindow
+            backdrop.blendingMode = .behindWindow
+            backdrop.state = .active
+            backdrop.autoresizingMask = [.width, .height]
+            addSubview(backdrop)
+
+            glass.cornerRadius = 0
+            glass.contentView = NSView()
+            glass.frame = bounds
+            glass.autoresizingMask = [.width, .height]
+            addSubview(glass)
+        }
+
+        required init?(coder: NSCoder) { nil }
     }
 }
 

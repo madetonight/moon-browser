@@ -637,30 +637,20 @@ struct ContentView: View {
         }
     }
 
-    private var separateSidebarGlass: Bool {
-        sidebar && sidebarGlass && windowMaterial != .liquidGlass
-    }
+    private var dockedSidebarGlass: Bool { sidebar && sidebarGlass }
 
     @ViewBuilder
     private var windowGround: some View {
         let ground = MoonWindowGround(material: windowMaterial, fullscreen: fullscreenTab != nil, cards: cards)
-        if separateSidebarGlass {
+        if dockedSidebarGlass {
             HStack(spacing: 0) {
-                if !sideOnRight { sidebarBackdrop }
+                if !sideOnRight { Color.clear.frame(width: browser.prefs.columnWidth) }
                 ground.clipped()
-                if sideOnRight { sidebarBackdrop }
+                if sideOnRight { Color.clear.frame(width: browser.prefs.columnWidth) }
             }
         } else {
             ground
         }
-    }
-
-    private var sidebarBackdrop: some View {
-        MoonDesktopBackdrop()
-            .frame(width: browser.prefs.columnWidth)
-            .clipped()
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
     }
 
     /// The card's gap on the side away from the column, and along the bottom.
@@ -900,7 +890,7 @@ struct ContentView: View {
             .onChange(of: windowMaterial) { _, _ in
                 if let window { updateWindowGround(window) }
             }
-            .onChange(of: separateSidebarGlass) { _, _ in
+            .onChange(of: dockedSidebarGlass) { _, _ in
                 if let window { updateWindowGround(window) }
             }
             .onChange(of: browser.prefs.chromeColors) { _, _ in
@@ -1163,7 +1153,7 @@ struct ContentView: View {
     }
 
     private func updateWindowGround(_ window: NSWindow) {
-        let glass = windowMaterial.isGlass || separateSidebarGlass
+        let glass = windowMaterial.isGlass || dockedSidebarGlass
         window.isOpaque = !glass
         window.backgroundColor = glass ? .clear : (browser.asCards ? Palette.NS.frame : Palette.NS.ground)
         window.invalidateShadow()

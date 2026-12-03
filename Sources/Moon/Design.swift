@@ -101,15 +101,13 @@ struct Greys {
                              tile: Palette.sideTile, pinLive: Palette.sidePinLive)
 
     static func glass(dark: Bool, colors: ChromeColors) -> Greys {
-        let ink = NSColor(srgbRed: dark ? 0.95 : 0.10, green: dark ? 0.97 : 0.14,
-                          blue: dark ? 1 : 0.21, alpha: 1)
-        let secondary = NSColor(srgbRed: dark ? 0.83 : 0.20, green: dark ? 0.87 : 0.24,
-                                blue: dark ? 0.94 : 0.32, alpha: 1)
+        let ink = NSColor(white: dark ? 1 : 0.06, alpha: 1)
+        let secondary = NSColor(white: dark ? 0.95 : 0.12, alpha: 1)
         let custom = colors.enabled ? ChromeColorSet.color((dark ? colors.dark : colors.light).text) : nil
         func foreground(_ base: NSColor) -> Color {
             // Keep the custom hue as a hint without letting it match a bright
             // or dark section of the glass.
-            Color(nsColor: custom.flatMap { base.blended(withFraction: 0.10, of: $0) } ?? base)
+            Color(nsColor: custom.flatMap { base.blended(withFraction: 0.06, of: $0) } ?? base)
         }
         let light = dark ? Color.white : Color(red: 0.10, green: 0.22, blue: 0.42)
         return Greys(wash: light.opacity(0.14),

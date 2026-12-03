@@ -10,7 +10,6 @@ struct SideBar: View {
     @ObservedObject var browser: Browser
     @ObservedObject var prefs: Preferences
     @Environment(\.moonSidebarGlass) private var glass
-    @Environment(\.moonWindowMaterial) private var windowMaterial
     @Environment(\.colorScheme) private var scheme
     /// On the window's ground, beside the page's card (see CardEdge): the
     /// ground's colour and no edge of its own, the card's edge being the line.
@@ -207,8 +206,7 @@ struct SideBar: View {
     private var sidebarGround: some View {
         let shape = RoundedRectangle(cornerRadius: roundedSurface ? SidebarSurface.radius : 0, style: .continuous)
         if glass {
-            SidebarLiquidGlass(floating: roundedSurface, onRight: onRight,
-                               refracts: roundedSurface || windowMaterial != .liquidGlass)
+            SidebarLiquidGlass(floating: roundedSurface)
                 .overlay { if landing { shape.fill(greys.hover).allowsHitTesting(false) } }
         } else if landing {
             shape.fill(greys.hover)

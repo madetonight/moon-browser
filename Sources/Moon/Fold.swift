@@ -487,7 +487,7 @@ private struct FoldShadow: ViewModifier {
     func body(content: Content) -> some View {
         let color = Color.black.opacity(0.14 * strength)
         if glass {
-            // In glass mode the window owns the background and perimeter.
+            // The native glass supplies its own contour.
             content
         } else if sidebar {
             content.background {

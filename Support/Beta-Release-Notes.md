@@ -1,6 +1,6 @@
-# Moon 0.4.32 beta
+# Moon 0.4.33 beta
 
-- Liquid Glass sidebar tabs, shortcut numbers, and controls stay readable over bright and dark backgrounds.
-- The sidebar uses a deeper translucent surface, with a soft highlight along the glass edge and a clearer selected tab. The effect works with docked and auto-hidden sidebars in Light and Dark mode.
+- Sidebar Liquid Glass uses the native Clear material. A docked sidebar shows blurred desktop colors, and an auto-hidden sidebar shows the page beneath it when revealed.
+- A lighter neutral veil and higher-contrast labels keep tabs readable in Light and Dark mode.
 
 This Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization.
