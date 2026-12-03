@@ -1,19 +1,54 @@
 import SwiftUI
 
-/// A short, optional introduction. Browser discovery and protected imports
-/// only happen after the person chooses them; browsing needs no setup grant.
+enum WelcomeChapter: Int, CaseIterable, Identifiable {
+    case welcome, workspace, tools, privacy, ready
+
+    var id: Int { rawValue }
+
+    var name: String {
+        switch self {
+        case .welcome: return "Get started"
+        case .workspace: return "Tabs & Spaces"
+        case .tools: return "Browsing tools"
+        case .privacy: return "Privacy"
+        case .ready: return "Make it yours"
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .welcome: return "Welcome to Moon"
+        case .workspace: return "Make room for your tabs"
+        case .tools: return "Tools right where you browse"
+        case .privacy: return "Browse on your terms"
+        case .ready: return "Make Moon yours"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .welcome: return "A native Mac browser. Here are three keys to get you moving."
+        case .workspace: return "Keep related pages together and separate the parts of your day."
+        case .tools: return "Translate a page, see where your time goes, or ask for a hand."
+        case .privacy: return "Choose what Moon keeps and what websites can access."
+        case .ready: return "Bring your browsing essentials with you or open a fresh tab."
+        }
+    }
+}
+
+/// An optional tour. Browser discovery and protected imports begin only after
+/// an explicit choice. Browsing needs no setup grant.
 struct WelcomePanel: View {
     @ObservedObject var browser: Browser
     @ObservedObject var prefs: Preferences
+    @ObservedObject private var shortcuts = ShortcutStore.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @State private var page = 0
+    @State private var chapter: WelcomeChapter = .welcome
     @State private var forward = true
     @FocusState private var continuesFocused: Bool
 
-    // Bringing things over. Nil until one is picked, which means the first:
-    // finding them looks through each browser's folders, and as an initial
-    // value that ran every time the panel was made, the first window's
-    // included, for a page that isn't showing yet.
+    @State private var showsImport = false
     @State private var source: ImportSource?
     @State private var wantsPasswords = false
     @State private var sources: [ImportSource] = []
@@ -23,89 +58,228 @@ struct WelcomePanel: View {
     @State private var wantsBookmarks = true
     @State private var bringing = false
     @State private var brought: String?
-
-    // The default browser.
     @State private var isDefault = Links.isDefault
     @State private var asked = false
 
     private var importsPasswords: Bool { (source ?? sources.first)?.importsPasswords ?? false }
 
-    private let pages = 3
-
     var body: some View {
         ZStack {
             Palette.ground.ignoresSafeArea()
-
-            VStack(spacing: 24) {
-                HStack {
-                    Text("MOON")
-                        .font(.system(size: 11, weight: .semibold))
-                        .tracking(2)
-                    Spacer()
-                    Text("Step \(page + 1) of \(pages)")
-                        .font(.system(size: 12))
-                }
-                .foregroundStyle(Palette.muted)
-                .frame(maxWidth: 520)
-
-                ScrollView {
-                    VStack(spacing: 28) {
-                        switch page {
-                        case 0: welcome; hold
-                        case 1: bring
-                        default: links
+            VStack(spacing: 0) {
+                masthead
+                Divider().overlay(Palette.hairline)
+                GeometryReader { viewport in
+                    let wide = viewport.size.width >= 790
+                    let gutter: CGFloat = wide ? 42 : 25
+                    ScrollViewReader { scroll in
+                        ScrollView {
+                            Color.clear.frame(height: 0).id("tour-top")
+                            content(wide: wide)
+                                .id(chapter)
+                                .transition(reduceMotion ? .identity : chapterTransition)
+                                .frame(maxWidth: 960)
+                                .padding(.horizontal, gutter)
+                                .padding(.vertical, wide ? 28 : 20)
+                                .frame(minHeight: max(0, viewport.size.height - 8))
+                                .frame(maxWidth: .infinity)
                         }
+                        .onChange(of: chapter) { _, _ in scroll.scrollTo("tour-top", anchor: .top) }
                     }
-                    .frame(maxWidth: 520)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 20)
-                    .id(page)
-                    .transition(.asymmetric(
-                        insertion: .offset(x: forward ? 16 : -16).combined(with: .opacity),
-                        removal: .offset(x: forward ? -16 : 16).combined(with: .opacity)
-                    ))
                 }
-                .scrollIndicators(.hidden)
-                .frame(maxWidth: 560)
+                Divider().overlay(Palette.hairline)
                 foot
             }
-            .padding(32)
         }
-        .animation(Motion.glide, value: page)
         .onAppear { continuesFocused = true }
-        .onChange(of: page) { continuesFocused = true }
+        .onChange(of: chapter) { _, _ in continuesFocused = true }
+        .onExitCommand { finish() }
         .transition(.opacity)
     }
 
-    // MARK: - the pages
-
-    private var welcome: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Plate(size: 76)
-            Text("A little space.\nA wider web.")
-                .font(.system(size: 36, weight: .medium, design: .rounded))
-                .tracking(-1)
+    private var masthead: some View {
+        HStack(spacing: 10) {
+            MoonBrandIcon().frame(width: 26, height: 26)
+                .accessibilityHidden(true)
+            Text("Moon")
+                .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Palette.ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-            Text("Welcome to Moon. Native to your Mac, with room for whatever comes next.")
-                .font(.system(size: 14))
+            Spacer()
+            Text(chapter.name)
+                .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(Palette.muted)
-                .lineSpacing(3)
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Built by heyjoseluna")
-                Text("Inspired by Office Commun")
+        }
+        .frame(maxWidth: 960)
+        .padding(.horizontal, 26)
+        .padding(.top, 38)
+        .padding(.bottom, 13)
+    }
+
+    @ViewBuilder
+    private func content(wide: Bool) -> some View {
+        if wide {
+            HStack(alignment: .center, spacing: 36) {
+                copy(wide: true).frame(maxWidth: 392, alignment: .leading)
+                illustration.frame(maxWidth: .infinity).frame(height: 348)
             }
-            .font(.system(size: 11))
-            .foregroundStyle(Palette.faint)
+        } else {
+            VStack(alignment: .leading, spacing: 22) {
+                illustration.frame(height: 224)
+                copy(wide: false)
+            }
+        }
+    }
+
+    private var illustration: some View {
+        WelcomeIllustration(chapter: chapter, sidebar: prefs.sidebar)
+            .accessibilityHidden(true)
+    }
+
+    private func copy(wide: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 19) {
+            VStack(alignment: .leading, spacing: 7) {
+                Text(chapter.title)
+                    .font(.system(size: wide ? 38 : 32, weight: .semibold))
+                    .tracking(-1.2)
+                    .foregroundStyle(Palette.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                Text(chapter.detail)
+                    .font(.system(size: 14))
+                    .foregroundStyle(Palette.muted)
+                    .lineSpacing(3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            switch chapter {
+            case .welcome:
+                guide("plus", "New tab", shortcut("file.newTab", or: "File → New Tab"))
+                guide("magnifyingglass", "Open an address", shortcut("file.openAddress", or: "File → Open Address…"))
+                guide("paintbrush", "Make it yours", shortcut("app.settings", or: "Moon → Settings…") + " → Appearance for light, dark, and Glass")
+                Text("Built by heyjoseluna · Inspired by Office Commun")
+                    .font(.system(size: 11)).foregroundStyle(Palette.muted)
+            case .workspace:
+                guide("rectangle.split.2x1", "Split View", shortcut("tabs.split", or: "Tabs → Split Current Page") + " adds a pane. For two open tabs, select them and right-click.")
+                guide("square.on.square", "Tab groups", "⌘-click tabs, then right-click → Move Selected Tabs to Group.")
+                guide("rectangle.on.rectangle", "Spaces and profiles", "Swipe left at the end of the sidebar’s Spaces to add one. " + shortcut("file.newProfile", or: "File → Profiles → New Profile") + " creates a profile with separate sign-ins.")
+                HStack(spacing: 10) {
+                    Text("Tab layout").font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.muted)
+                    Segmented(options: [(true, "Sidebar"), (false, "Top tabs")], selection: $prefs.sidebar)
+                }
+            case .tools:
+                guide("translate", "Website translation", "Click Translate in the sidebar, then pick a language.")
+                guide("sparkles", "Orbit", "Click Orbit in the sidebar to turn on local browsing activity.")
+                guide("waveform", "Nebula", "Hold " + shortcut("edit.nebula", or: "⌥Space") + " to speak a browser command.")
+                if AI.shipped {
+                    guide("terminal", "Browser assistant", "Click the assistant icon to choose Codex or Gemini and share tabs.")
+                }
+                Text("The sidebar also gives you Bookmarks, Downloads, and Extensions.")
+                    .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            case .privacy:
+                guide("eye.slash", "Ghost windows", shortcut("file.newPrivateTab", or: "File → New Ghost Window") + " opens a private session. " + shortcut("file.ghostPanic", or: "File → Close All Ghost Browsing") + " closes all Ghost windows.")
+                guide("key", "Passwords", "Open Moon → Passwords to manage saved logins, or visit Settings → Passwords.")
+                guide("hand.raised", "Site permissions", "Review website permissions in Settings → Privacy.")
+            case .ready:
+                setupActions
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    private func shortcut(_ id: String, or fallback: String) -> String {
+        shortcuts.key(for: id)?.display ?? fallback
+    }
+
+    private func guide(_ symbol: String, _ title: String, _ detail: String) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(Palette.ink)
+                .frame(width: 30, height: 30)
+                .background(Palette.wash, in: RoundedRectangle(cornerRadius: 8))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.ink)
+                Text(detail).font(.system(size: 12)).foregroundStyle(Palette.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var setupActions: some View {
+        VStack(alignment: .leading, spacing: 15) {
+            DisclosureGroup(isExpanded: $showsImport) {
+                bring.padding(.top, 10)
+            } label: {
+                Label("Import browser data", systemImage: "tray.and.arrow.down")
+                    .font(.system(size: 14, weight: .medium))
+            }
+            Divider()
+            if isDefault {
+                Label("Moon is your default browser", systemImage: "checkmark.circle")
+                    .font(.system(size: 13)).foregroundStyle(Palette.ink)
+            } else {
+                Big("Make Moon the default") {
+                    asked = true
+                    Links.becomeDefault { _ in isDefault = Links.isDefault }
+                }
+                if asked, !isDefault {
+                    Text("Confirm in the macOS dialog.")
+                        .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                }
+            }
+        }
+    }
+
+    private var chapterTransition: AnyTransition {
+        .asymmetric(
+            insertion: .offset(x: forward ? 14 : -14).combined(with: .opacity),
+            removal: .offset(x: forward ? -14 : 14).combined(with: .opacity)
+        )
+    }
+
+    private var foot: some View {
+        HStack(spacing: 12) {
+            HStack(spacing: 6) {
+                ForEach(WelcomeChapter.allCases) { step in
+                    Capsule()
+                        .fill(step == chapter ? Palette.ink : Palette.hairline)
+                        .frame(width: step == chapter ? 19 : 7, height: 5)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Step \(chapter.rawValue + 1) of \(WelcomeChapter.allCases.count)")
+            Spacer()
+            if chapter != .welcome {
+                Big("Back") { move(by: -1) }
+            }
+            if chapter != .ready {
+                Button("Skip tour") { finish() }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Palette.muted)
+                    .font(.system(size: 13))
+            }
+            Big(chapter == .ready ? "Start browsing" : "Continue", filled: true) {
+                if chapter == .ready { finish() } else { move(by: 1) }
+            }
+            .keyboardShortcut(.defaultAction)
+            .focused($continuesFocused)
+        }
+        .frame(maxWidth: 960)
+        .padding(.horizontal, 26)
+        .padding(.vertical, 13)
+        .disabled(bringing)
+    }
+
+    private func move(by direction: Int) {
+        guard let next = WelcomeChapter(rawValue: chapter.rawValue + direction) else { return }
+        forward = direction > 0
+        withAnimation(reduceMotion ? nil : Motion.glide) { chapter = next }
+    }
+
     private var bring: some View {
         VStack(alignment: .leading, spacing: 22) {
-            heading("Make yourself at home.", "Bring your bookmarks and history along, or start fresh. You can import later in Settings.")
-
             if !discovered {
                 Big("Choose a browser", filled: false) {
                     sources = ImportSource.installed()
@@ -172,99 +346,6 @@ struct WelcomePanel: View {
         }
     }
 
-    private var hold: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            heading("Your view of the web.", "Keep tabs beside the page or across the top. Change it anytime in Settings.")
-            HStack(spacing: 12) {
-                Way(title: "Tab strip", sidebar: false, chosen: !prefs.sidebar) {
-                    withAnimation(Motion.glide) { prefs.sidebar = false }
-                }
-                Way(title: "Sidebar", sidebar: true, chosen: prefs.sidebar) {
-                    withAnimation(Motion.glide) { prefs.sidebar = true }
-                }
-            }
-            HStack(spacing: 12) {
-                Text("Tabs wear")
-                    .font(.system(size: 13))
-                    .foregroundStyle(Palette.muted)
-                Segmented(options: Glyph.allCases.map { ($0, $0.title) }, selection: $prefs.glyph)
-            }
-        }
-    }
-
-    private var links: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            heading("Ready when you are.", "Browse right away. If you want links from Mail and other apps to open here, make Moon your default.")
-            HStack(spacing: 12) {
-                if isDefault {
-                    HStack(spacing: 8) {
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 11, weight: .medium))
-                        Text("Moon is the default browser")
-                    }
-                    .font(.system(size: 13))
-                    .foregroundStyle(Palette.ink)
-                } else {
-                    Big("Make Moon the default", filled: true) {
-                        asked = true
-                        Links.becomeDefault { _ in isDefault = Links.isDefault }
-                    }
-                    if asked, !isDefault {
-                        Text("macOS asks in its own dialog")
-                            .font(.system(size: 13))
-                            .foregroundStyle(Palette.faint)
-                    }
-                }
-            }
-            .animation(Motion.settle, value: isDefault)
-
-            Divider().padding(.vertical, 4)
-            VStack(alignment: .leading, spacing: 14) {
-                Key("⌘T", "Start a new tab.")
-                Key("⌘L", "Go somewhere new.")
-                Key("⌘,", "Make Moon yours in Settings.")
-            }
-            Text("Camera, microphone, location and notifications stay under your control. Moon asks when a website needs them, rather than during setup.")
-                .font(.system(size: 12))
-                .foregroundStyle(Palette.muted)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    // MARK: - the bottom edge
-
-    private var foot: some View {
-        HStack(spacing: 14) {
-            HStack(spacing: 6) {
-                ForEach(0..<pages, id: \.self) { i in
-                    Circle()
-                        .fill(i == page ? Palette.ink : Palette.faint.opacity(0.6))
-                        .frame(width: 6, height: 6)
-                }
-            }
-            Spacer()
-            if page > 0 {
-                Button("Back") { forward = false; page -= 1 }
-                    .buttonStyle(.plain)
-                    .font(.system(size: 13))
-                    .foregroundStyle(Palette.muted)
-            }
-            if page < pages - 1 {
-                Button("Browse now") { finish() }
-                    .buttonStyle(.plain)
-                    .font(.system(size: 13))
-                    .foregroundStyle(Palette.muted)
-            }
-            Big(page < pages - 1 ? "Continue" : "Start browsing", filled: true) {
-                if page < pages - 1 { forward = true; page += 1 } else { finish() }
-            }
-            .keyboardShortcut(.defaultAction)
-            .focused($continuesFocused)
-        }
-        .frame(maxWidth: 520)
-        .disabled(bringing)
-    }
-
     // MARK: - doing
 
     private func bringAll() {
@@ -319,29 +400,7 @@ struct WelcomePanel: View {
         withAnimation(Motion.settle) { browser.welcoming = false }
     }
 
-    private func heading(_ title: String, _ line: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title)
-                .font(.system(size: 26, weight: .medium))
-                .foregroundStyle(Palette.ink)
-            Text(line)
-                .font(.system(size: 14))
-                .foregroundStyle(Palette.muted)
-                .lineSpacing(2)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
     // MARK: - pieces
-
-    /// Moon's installed app icon, matching the About page and the Dock.
-    private struct Plate: View {
-        let size: CGFloat
-        var body: some View {
-            MoonBrandIcon()
-                .frame(width: size, height: size)
-        }
-    }
 
     private struct Big: View {
         let title: String
@@ -393,83 +452,4 @@ struct WelcomePanel: View {
         }
     }
 
-    /// One of the two ways, as a small drawing of the window.
-    private struct Way: View {
-        let title: String
-        let sidebar: Bool
-        let chosen: Bool
-        let pick: () -> Void
-        @State private var hovering = false
-
-        var body: some View {
-            Button(action: pick) {
-                VStack(alignment: .leading, spacing: 10) {
-                    ZStack(alignment: .topLeading) {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.ground)
-                        if sidebar {
-                            HStack(spacing: 0) {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    HStack(spacing: 3) { ForEach(0..<3, id: \.self) { _ in Circle().fill(Palette.faint).frame(width: 5, height: 5) } }
-                                        .padding(.bottom, 4)
-                                    ForEach(0..<4, id: \.self) { i in
-                                        RoundedRectangle(cornerRadius: 3).fill(i == 0 ? Palette.wash : Palette.hover).frame(height: 8)
-                                    }
-                                }
-                                .padding(8)
-                                .frame(width: 62)
-                                Rectangle().fill(Palette.hairline).frame(width: 1)
-                                Spacer()
-                            }
-                        } else {
-                            HStack(spacing: 3) {
-                                HStack(spacing: 3) { ForEach(0..<3, id: \.self) { _ in Circle().fill(Palette.faint).frame(width: 5, height: 5) } }
-                                    .padding(.trailing, 6)
-                                ForEach(0..<4, id: \.self) { i in
-                                    RoundedRectangle(cornerRadius: 3).fill(i == 0 ? Palette.wash : Palette.hover).frame(width: 30, height: 8)
-                                }
-                            }
-                            .padding(8)
-                        }
-                    }
-                    .frame(height: 110)
-                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
-                    Text(title)
-                        .font(.system(size: 13, weight: chosen ? .medium : .regular))
-                        .foregroundStyle(chosen ? Palette.ink : Palette.muted)
-                }
-                .padding(10)
-                .background(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(chosen ? Palette.wash : (hovering ? Palette.hover : .clear))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(chosen ? Palette.ink.opacity(0.35) : Palette.hairline, lineWidth: 1)
-                )
-                .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .onHover { hovering = $0 }
-            .animation(Motion.quick, value: hovering)
-            .animation(Motion.settle, value: chosen)
-        }
-    }
-
-    private struct Key: View {
-        let keys: String
-        let what: String
-        init(_ keys: String, _ what: String) { self.keys = keys; self.what = what }
-        var body: some View {
-            HStack(spacing: 10) {
-                Text(keys)
-                    .font(.system(size: 12, weight: .medium, design: .rounded))
-                    .foregroundStyle(Palette.ink)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
-                    .background(Palette.wash, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                    .frame(minWidth: 44)
-                Text(what).font(.system(size: 13)).foregroundStyle(Palette.muted)
-            }
-        }
-    }
 }
