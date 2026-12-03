@@ -1,22 +1,22 @@
 {
   "repository": "madetonight/moon-browser",
-  "tag": "v0.4.29-beta",
-  "build": "2026120203",
-  "title": "Moon 0.4.29 beta",
+  "tag": "v0.4.30-beta",
+  "build": "2026120204",
+  "title": "Moon 0.4.30 beta",
   "keep_latest_only": true,
   "assets": [
     {
-      "name": "Moon-0.4.29-arm64.dmg",
-      "blob": "52f2051d3bef4a98b469e17b5b71a77a4100af91",
-      "size": 5389674,
-      "sha256": "b08a6ad0a77baadb1424549c7bb4b54134ce774d267b6bc3f77a301bfa097428"
+      "name": "Moon-0.4.30-arm64.dmg",
+      "blob": "60070a6c5262f0cb00b48d4329714137197f0e9c",
+      "size": 5398040,
+      "sha256": "56495920a01261bd4a7de22764fd50705c10339ba6abf3b5e7c4217df61650c4"
     }
   ],
   "feed": {
     "name": "appcast.xml",
-    "blob": "c5330206639ce9c3e085da6496bc4101713a2af0",
-    "size": 1936,
-    "sha256": "cee57d34fbedcffcb38e9160139454bb327883d5f67067fd22f66deda4ee627b"
+    "blob": "c0bce18a66f65ebc7a8a22ff99fe03085d5f364a",
+    "size": 1925,
+    "sha256": "20785675f279d10ea6ee4ab303585acaf20a6cea27a3f11ea17f42b4eb56550b"
   },
-  "notes": "- Choose native macOS Liquid Glass in **Settings → Appearance → Window material**. The glass background continues through the docked sidebar.\n- Solid and Frosted are also available. Moon preserves the previous Glass setting as Frosted and respects macOS Reduce Transparency.\n\nThis Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization."
+  "notes": "- **Settings → Appearance → Sidebar Liquid Glass** lets the sidebar follow the window’s material or use Liquid Glass independently. It works with both the docked and auto-hidden sidebar.\n- **Command-comma** opens Settings even when a webpage has keyboard focus.\n\nThis Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization."
 }

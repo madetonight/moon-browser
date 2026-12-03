@@ -105,6 +105,21 @@ enum WindowMaterial: String, CaseIterable, Identifiable {
     }
 }
 
+enum SidebarGlass: String, CaseIterable, Identifiable {
+    case matchWindow, on, off
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .matchWindow: return "Match Window"
+        case .on: return "On"
+        case .off: return "Off"
+        }
+    }
+
+    static let key = "appearance.sidebarGlass"
+}
+
 @MainActor
 final class Preferences: ObservableObject {
     private let store = Store.settings
@@ -121,6 +136,11 @@ final class Preferences: ObservableObject {
             store.set(windowMaterial.rawValue, forKey: WindowMaterial.key)
             store.set(windowMaterial.isGlass, forKey: "liquidGlass")
         }
+    }
+
+    @Published var sidebarGlass = Store.settings.string(forKey: SidebarGlass.key)
+        .flatMap(SidebarGlass.init(rawValue:)) ?? .matchWindow {
+        didSet { store.set(sidebarGlass.rawValue, forKey: SidebarGlass.key) }
     }
 
     var liquidGlass: Bool { windowMaterial.isGlass }

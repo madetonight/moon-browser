@@ -140,11 +140,11 @@ enum WhatsNew {
 
     /// Only the current release is shown. Release preparation verifies its version.
     static let notes: [Notes] = [
-        Notes(version: "0.4.29", date: "2 December 2026",
-              headline: "Native Liquid Glass",
-              new: ["Choose Solid, Frosted, or Liquid Glass in Settings → Appearance → Window material."],
-              better: ["Liquid Glass lets the docked sidebar share the window’s native glass background."],
-              fixed: [])
+        Notes(version: "0.4.30", date: "2 December 2026",
+              headline: "Liquid Glass for the sidebar",
+              new: ["Set Sidebar Liquid Glass in Settings → Appearance. It can follow the window or be switched on or off independently."],
+              better: ["A sidebar that slides out over the page can use Liquid Glass too."],
+              fixed: ["Command-comma opens Settings even when a webpage has keyboard focus."])
     ]
 }
 

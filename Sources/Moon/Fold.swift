@@ -60,6 +60,7 @@ extension Browser {
 struct Fold: View {
     @ObservedObject var browser: Browser
     @ObservedObject var prefs: Preferences
+    @Environment(\.moonSidebarGlass) private var sidebarGlass
 
     /// The column going back in, a moment after the pointer left it.
     @State private var leaving: DispatchWorkItem?
@@ -142,7 +143,7 @@ struct Fold: View {
                     SidebarSlide(shown: browser.peeking, width: prefs.columnWidth, onRight: onRight) {
                         SideBar(browser: browser, prefs: prefs)
                         .modifier(FoldShadow(x: onRight ? -4 : 4, behind: true, strength: 1,
-                                             sidebar: true, onRight: onRight))
+                                             sidebar: true, glass: sidebarGlass, onRight: onRight))
                     }
                 }
             }

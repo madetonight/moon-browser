@@ -378,7 +378,7 @@ struct MoonApp: App {
             }
             // Search › Check for Updates…, under About, as in any Mac app.
             CommandGroup(after: .appInfo) { UpdateMenuItem() }
-            CommandGroup(after: .appSettings) {
+            CommandGroup(replacing: .appSettings) {
                 Button("Settings…") { browser.tuning = true }
                     .shortcut("app.settings")
                 Button("Welcome…") { browser.welcoming = true }
@@ -495,7 +495,7 @@ struct ContentView: View {
             // that survives the transition is not a white band across the top.
             // With the tabs down the side, the ground the page's card and the
             // column sit on (see CardEdge).
-            MoonWindowGround(material: windowMaterial, fullscreen: fullscreenTab != nil, cards: cards)
+            windowGround
 
             // One stage, always. It starts beside the column and under the
             // strip, not behind them — a page sliding beneath floating chrome
@@ -626,6 +626,41 @@ struct ContentView: View {
 
     private var windowMaterial: WindowMaterial {
         reduceTransparency || fullscreenTab != nil ? .solid : browser.prefs.windowMaterial
+    }
+
+    private var sidebarGlass: Bool {
+        guard !reduceTransparency, fullscreenTab == nil else { return false }
+        switch browser.prefs.sidebarGlass {
+        case .matchWindow: return windowMaterial == .liquidGlass
+        case .on: return true
+        case .off: return false
+        }
+    }
+
+    private var separateSidebarGlass: Bool {
+        sidebar && sidebarGlass && windowMaterial != .liquidGlass
+    }
+
+    @ViewBuilder
+    private var windowGround: some View {
+        let ground = MoonWindowGround(material: windowMaterial, fullscreen: fullscreenTab != nil, cards: cards)
+        if separateSidebarGlass {
+            HStack(spacing: 0) {
+                if !sideOnRight { sidebarBackdrop }
+                ground.clipped()
+                if sideOnRight { sidebarBackdrop }
+            }
+        } else {
+            ground
+        }
+    }
+
+    private var sidebarBackdrop: some View {
+        MoonLiquidGlassSurface()
+            .frame(width: browser.prefs.columnWidth)
+            .clipped()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 
     /// The card's gap on the side away from the column, and along the bottom.
@@ -849,6 +884,7 @@ struct ContentView: View {
             }
             .environment(\.tabShortcutNumbers, browser.tabShortcutNumbers)
             .environment(\.moonWindowMaterial, windowMaterial)
+            .environment(\.moonSidebarGlass, sidebarGlass)
             // The field comes on its spring, and goes quickly: once Return
             // is pressed the page is on its way, and the field is not what
             // there is to watch.
@@ -862,6 +898,9 @@ struct ContentView: View {
                 if let window { updateWindowGround(window) }
             }
             .onChange(of: windowMaterial) { _, _ in
+                if let window { updateWindowGround(window) }
+            }
+            .onChange(of: separateSidebarGlass) { _, _ in
                 if let window { updateWindowGround(window) }
             }
             .onChange(of: browser.prefs.chromeColors) { _, _ in
@@ -1124,7 +1163,7 @@ struct ContentView: View {
     }
 
     private func updateWindowGround(_ window: NSWindow) {
-        let glass = windowMaterial.isGlass
+        let glass = windowMaterial.isGlass || separateSidebarGlass
         window.isOpaque = !glass
         window.backgroundColor = glass ? .clear : (browser.asCards ? Palette.NS.frame : Palette.NS.ground)
         window.invalidateShadow()
@@ -1555,6 +1594,14 @@ struct ContentView: View {
             return false
         }
 
+        // WebKit can consume ⌘, before the menu sees it. Resolve Settings
+        // through its current binding before page-first dispatch.
+        if !flags.intersection([.command, .option, .control]).isEmpty,
+           let combo = KeyCombo(event: event), combo == ShortcutStore.shared.key(for: "app.settings") {
+            if !event.isARepeat { browser.tuning = true }
+            return true
+        }
+
         // Space keys have no menu; other commands arrive here when rebound.
         // A key taken off a command goes back to the page.
         if ShortcutStore.shared.anyChanged || browser.prefs.usesSpaces, let combo = KeyCombo(event: event) {
@@ -1708,8 +1755,6 @@ struct ContentView: View {
             browser.toggleFold()
         case "b" where shifted:
             browser.bookmarkCurrent()
-        case "," where !shifted:
-            browser.tuning = true
         case "h" where shifted:
             browser.toggleHiding()
         case "u" where shifted:

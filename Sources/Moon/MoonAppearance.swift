@@ -11,6 +11,7 @@ enum SidebarSurface {
 
 extension EnvironmentValues {
     @Entry var moonWindowMaterial: WindowMaterial = .solid
+    @Entry var moonSidebarGlass = false
     var moonWindowGlass: Bool { moonWindowMaterial.isGlass }
 }
 
@@ -39,7 +40,7 @@ struct MoonWindowGround: View {
 
 /// The desktop material supplies the backdrop for one native AppKit glass plane.
 /// Keep the plane's edge outside the window so the native window contour is its perimeter.
-private struct MoonLiquidGlassSurface: NSViewRepresentable {
+struct MoonLiquidGlassSurface: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView {
         let surface = NSView()
         let backdrop = NSVisualEffectView()

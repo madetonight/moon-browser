@@ -139,6 +139,9 @@ enum SettingsIndex {
               detail: "Choose the background for Moon’s window and chrome.",
               more: "Frosted keeps Moon’s subtle translucency. Liquid Glass uses the native macOS material. Reduce Transparency switches to a solid background.",
               keys: [WindowMaterial.key, "liquidGlass"], words: ["liquid glass", "transparent", "frosted"]),
+        .init(id: "appearance.sidebarGlass", group: "window", icon: "sidebar.left", title: "Sidebar Liquid Glass",
+              detail: "Use Liquid Glass in the sidebar with any window material.",
+              keys: [SidebarGlass.key], words: ["sidebar glass", "sidebar background", "translucency"]),
         // General
         .init(id: "general.default", group: "browser", icon: "link.badge.plus",
               title: "Open links from other apps", detail: "Make Moon the browser Mail, Slack and the rest send links to",

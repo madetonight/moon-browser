@@ -571,6 +571,15 @@ struct SettingsPanel: View {
             .labelsHidden()
             .pickerStyle(.menu)
             .fixedSize()
+        case "appearance.sidebarGlass":
+            Picker("Sidebar Liquid Glass", selection: $prefs.sidebarGlass) {
+                ForEach(SidebarGlass.allCases) { option in
+                    Text(option.title).tag(option)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .fixedSize()
         case "motion.light": Switch(on: $prefs.lightMotion)
         case "note.split": Always()
         default: EmptyView()

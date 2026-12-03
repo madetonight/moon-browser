@@ -9,7 +9,7 @@ import SwiftUI
 struct SideBar: View {
     @ObservedObject var browser: Browser
     @ObservedObject var prefs: Preferences
-    @Environment(\.moonWindowMaterial) private var windowMaterial
+    @Environment(\.moonSidebarGlass) private var glass
     /// On the window's ground, beside the page's card (see CardEdge): the
     /// ground's colour and no edge of its own, the card's edge being the line.
     private var onFrame: Bool { browser.sidebarUsesFramePalette }
@@ -172,7 +172,6 @@ struct SideBar: View {
         .onAppear { SpaceSwipe.shared.start(for: browser) }
         .background {
             sidebarGround
-                .clipShape(RoundedRectangle(cornerRadius: roundedSurface ? SidebarSurface.radius : 0, style: .continuous))
                 .padding(surfaceInsets)
                 .overlay {
                     if prefs.splitView {
@@ -200,12 +199,18 @@ struct SideBar: View {
         .animation(Motion.settle, value: browser.listedPins.count)
     }
 
-    private var sidebarGround: Color {
-        if landing { return greys.hover }
-        // A pinned sidebar shares the window background. A revealed sidebar
-        // sits over a live page and needs a solid fill for legibility.
-        if windowMaterial == .liquidGlass && !roundedSurface { return .clear }
-        return onFrame ? Palette.frame : Palette.ground
+    @ViewBuilder
+    private var sidebarGround: some View {
+        let shape = RoundedRectangle(cornerRadius: roundedSurface ? SidebarSurface.radius : 0, style: .continuous)
+        if landing {
+            shape.fill(greys.hover)
+        } else if glass {
+            if roundedSurface {
+                Color.clear.glassEffect(.regular, in: shape)
+            }
+        } else {
+            shape.fill(onFrame ? Palette.frame : Palette.ground)
+        }
     }
 
     /// The column's edge: pull it to make the column wider or narrower,
