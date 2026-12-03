@@ -380,6 +380,7 @@ extension Browser {
 
 /// The profile of this window. Choosing another profile brings its window forward.
 struct ProfileBadge: View {
+    @Environment(\.greys) private var greys
     let browser: Browser
     var showsName = false
     @ObservedObject private var profiles = Profiles.shared
@@ -397,18 +398,18 @@ struct ProfileBadge: View {
                 if creating {
                     Image(systemName: "plus")
                         .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(hovering ? Palette.ink : Palette.muted)
+                        .foregroundStyle(hovering ? greys.ink : greys.secondary)
                 } else {
                     HStack(spacing: 6) {
                         ProfileAvatar(profile: profile, photo: profiles.avatar(for: profile.id), size: 19)
                         if showsName {
                             Text(profile.name)
                                 .font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(Palette.ink)
+                                .foregroundStyle(greys.ink)
                                 .lineLimit(1)
                             Image(systemName: "chevron.down")
                                 .font(.system(size: 8, weight: .semibold))
-                                .foregroundStyle(Palette.muted)
+                                .foregroundStyle(greys.secondary)
                         }
                     }
                     .padding(.horizontal, showsName ? 6 : 0)
@@ -417,7 +418,7 @@ struct ProfileBadge: View {
             .frame(minWidth: 26, minHeight: 26)
             .background(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(hovering ? Palette.hover : .clear)
+                    .fill(hovering ? greys.hover : .clear)
             )
             .contentShape(Rectangle())
         }

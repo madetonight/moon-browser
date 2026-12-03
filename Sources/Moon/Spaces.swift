@@ -746,6 +746,7 @@ extension Browser {
 
 /// Quiet page indicators, with management available directly on each space.
 struct SpacePager: View {
+    @Environment(\.greys) private var greys
     @ObservedObject var browser: Browser
     var compact = false
     @State private var hovered: UUID?
@@ -759,8 +760,9 @@ struct SpacePager: View {
                         } label: {
                             let selected = space.id == browser.spaceID
                             Circle()
-                                .fill(selected ? Palette.ink : .clear)
-                                .overlay(Circle().strokeBorder(selected ? Palette.ink : Palette.muted.opacity(0.65), lineWidth: 1))
+                                .fill(selected ? greys.ink : .clear)
+                                .overlay(Circle().strokeBorder(selected ? greys.ink :
+                                    greys.secondary.opacity(greys.isGlass ? 1 : 0.65), lineWidth: 1))
                                 .frame(width: 6, height: 6)
                                 .animation(Motion.quick, value: selected)
                                 .frame(width: 20, height: 20)

@@ -10,11 +10,15 @@ struct SideBar: View {
     @ObservedObject var browser: Browser
     @ObservedObject var prefs: Preferences
     @Environment(\.moonSidebarGlass) private var glass
+    @Environment(\.moonWindowMaterial) private var windowMaterial
+    @Environment(\.colorScheme) private var scheme
     /// On the window's ground, beside the page's card (see CardEdge): the
     /// ground's colour and no edge of its own, the card's edge being the line.
     private var onFrame: Bool { browser.sidebarUsesFramePalette }
     /// The greys for that ground, handed down to every row, pin and door.
-    private var greys: Greys { onFrame ? .frame : .white }
+    private var greys: Greys {
+        glass ? .glass(dark: scheme == .dark, colors: prefs.chromeColors) : onFrame ? .frame : .white
+    }
 
     @Namespace private var pill
 
@@ -180,7 +184,7 @@ struct SideBar: View {
                 }
         }
         .overlay(alignment: innerEdge) {
-            if !roundedSurface && !onFrame {
+            if !roundedSurface && !onFrame && !glass {
                 Rectangle().fill(Palette.hairline).frame(width: 1)
             }
         }
@@ -202,12 +206,12 @@ struct SideBar: View {
     @ViewBuilder
     private var sidebarGround: some View {
         let shape = RoundedRectangle(cornerRadius: roundedSurface ? SidebarSurface.radius : 0, style: .continuous)
-        if landing {
+        if glass {
+            SidebarLiquidGlass(floating: roundedSurface, onRight: onRight,
+                               refracts: roundedSurface || windowMaterial != .liquidGlass)
+                .overlay { if landing { shape.fill(greys.hover).allowsHitTesting(false) } }
+        } else if landing {
             shape.fill(greys.hover)
-        } else if glass {
-            if roundedSurface {
-                Color.clear.glassEffect(.regular, in: shape)
-            }
         } else {
             shape.fill(onFrame ? Palette.frame : Palette.ground)
         }
@@ -847,7 +851,7 @@ struct SideBar: View {
     private func spaceHeading(_ name: String, symbol: String) -> some View {
         Label(name, systemImage: symbol)
             .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(Palette.muted)
+            .foregroundStyle(greys.secondary)
             .lineLimit(1)
             .padding(.horizontal, 9)
             .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
@@ -1008,7 +1012,7 @@ private struct PinSquare: View {
             } else {
                 Text(tab.pin ?? "")
                     .font(.system(size: scale * 12 / 34, weight: .medium))
-                    .foregroundStyle((live ? Palette.ink : Palette.muted).opacity(tab.asleep ? 0.45 : 1))
+                    .foregroundStyle((live ? greys.ink : greys.secondary).opacity(tab.asleep && !greys.isGlass ? 0.45 : 1))
             }
         }
         .frame(width: scale * 16 / 34, height: scale * 16 / 34)
@@ -1036,7 +1040,7 @@ private struct PinSquare: View {
         .overlay {
             if browser.selectedTabIDs.contains(tab.id) {
                 RoundedRectangle(cornerRadius: scale * 9 / 34, style: .continuous)
-                    .strokeBorder(Palette.ink.opacity(0.35), lineWidth: 1)
+                    .strokeBorder(greys.ink.opacity(0.35), lineWidth: 1)
                     .allowsHitTesting(false)
             }
         }
@@ -1241,9 +1245,9 @@ private struct SideRow: View, Equatable {
                 // press cannot fall through and select the row underneath.
                 Image(systemName: tab.pin != nil ? "minus" : "xmark")
                     .font(.system(size: 8, weight: .semibold))
-                    .foregroundStyle(Palette.ink)
+                    .foregroundStyle(greys.ink)
                     .frame(width: 15, height: 15)
-                    .background(Palette.ink.opacity(0.07), in: Circle())
+                    .background(greys.ink.opacity(0.07), in: Circle())
                     .opacity(hovering ? 1 : 0)
                     .modifier(TabHoverFade(hovering: hovering))
                     .frame(width: 30, height: prefs.sideRow)
@@ -1269,7 +1273,7 @@ private struct SideRow: View, Equatable {
         .overlay {
             if picked {
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .strokeBorder(Palette.ink.opacity(0.35), lineWidth: 1)
+                    .strokeBorder(greys.ink.opacity(0.35), lineWidth: 1)
                     .allowsHitTesting(false)
             }
         }
@@ -1321,8 +1325,7 @@ private struct SideRow: View, Equatable {
     }
 
     private var colour: Color {
-        if live { return Palette.ink }
-        return hovering ? Palette.ink : Palette.muted
+        live || hovering ? greys.ink : greys.secondary
     }
 }
 
@@ -1369,7 +1372,8 @@ struct Quiet: View {
                 }
                 Spacer(minLength: 0)
             }
-            .foregroundStyle(hovering ? Palette.ink : contrast ? Palette.ink.opacity(0.65) : Palette.faint)
+            .foregroundStyle(hovering ? greys.ink : greys.isGlass ? greys.secondary :
+                             contrast ? Palette.ink.opacity(0.65) : Palette.faint)
             .padding(.leading, centred ? 0 : 10)
             .frame(height: height)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1389,6 +1393,7 @@ struct Quiet: View {
 /// draws it over its Today tabs, with Clear at its end under the pointer:
 /// the tabs below it closed, everything above it left as it was.
 struct KeepLine: View {
+    @Environment(\.greys) private var greys
     static let height: CGFloat = 18
     /// Whether there is anything under it to clear.
     let clears: Bool
@@ -1409,7 +1414,7 @@ struct KeepLine: View {
                         Text("Clear")
                             .font(.system(size: 11))
                     }
-                    .foregroundStyle(Palette.muted)
+                    .foregroundStyle(greys.secondary)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -1430,6 +1435,7 @@ struct KeepLine: View {
 /// it was before it could be pressed, with the cross's faint disc behind
 /// it only while the pointer is on it.
 struct Speaker: View {
+    @Environment(\.greys) private var greys
     @ObservedObject var tab: Tab
 
     @State private var hovering = false
@@ -1438,9 +1444,9 @@ struct Speaker: View {
         Button(action: tab.toggleMute) {
             Image(systemName: tab.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
                 .font(.system(size: 8))
-                .foregroundStyle(Palette.muted)
+                .foregroundStyle(greys.secondary)
                 .frame(width: 15, height: 15)
-                .background(Palette.ink.opacity(hovering ? 0.07 : 0), in: Circle())
+                .background(greys.ink.opacity(hovering ? 0.07 : 0), in: Circle())
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -1472,7 +1478,7 @@ struct Door: View {
         } label: {
             Image(systemName: icon)
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(on ? Palette.ink : (hovering ? Palette.ink.opacity(0.7) : Palette.muted))
+                .foregroundStyle(on ? greys.ink : (hovering && !greys.isGlass ? greys.ink.opacity(0.7) : greys.secondary))
                 .frame(width: 26, height: 26)
                 .background(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)

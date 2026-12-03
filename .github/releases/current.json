@@ -1,22 +1,22 @@
 {
   "repository": "madetonight/moon-browser",
-  "tag": "v0.4.31-beta",
-  "build": "2026120205",
-  "title": "Moon 0.4.31 beta",
+  "tag": "v0.4.32-beta",
+  "build": "2026120301",
+  "title": "Moon 0.4.32 beta",
   "keep_latest_only": true,
   "assets": [
     {
-      "name": "Moon-0.4.31-arm64.dmg",
-      "blob": "6bea0d0d7b2e91b3fa86be09905463925a0b55f4",
-      "size": 5477363,
-      "sha256": "9e2ff2e3f249a696f4ecaaeb6f8fd8bb9b5ddef929cdadeb70c1f7d60a520e85"
+      "name": "Moon-0.4.32-arm64.dmg",
+      "blob": "6e036be5633f0c82eab19f6f9fa7d8e2c0ae26ee",
+      "size": 5489488,
+      "sha256": "5287eda45c714161f7a37c8219e6050437a42fe3ffd2069f93e2ec199e6ace1a"
     }
   ],
   "feed": {
     "name": "appcast.xml",
-    "blob": "9411bfec59f2c6ca40cec4b5c2d42112c5ee16b3",
-    "size": 1906,
-    "sha256": "820cd1309ba0876711df6f1e779672d0c6147058baae381c1c0229b2505cca9a"
+    "blob": "6786a525f94c3f31083dd4c68df7c39198581157",
+    "size": 1963,
+    "sha256": "d04e4cb9317bdd249e8df756801b17517be0191ce356426cca2c611771028a97"
   },
-  "notes": "- A five-page illustrated welcome tour introduces Moon’s shortcuts, tabs and workspaces, sidebar tools, and private browsing.\n- Import browser data or make Moon your default on the last page. Open **Moon → Welcome** to revisit the tour anytime.\n\nThis Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization."
+  "notes": "- Liquid Glass sidebar tabs, shortcut numbers, and controls stay readable over bright and dark backgrounds.\n- The sidebar uses a deeper translucent surface, with a soft highlight along the glass edge and a clearer selected tab. The effect works with docked and auto-hidden sidebars in Light and Dark mode.\n\nThis Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization."
 }

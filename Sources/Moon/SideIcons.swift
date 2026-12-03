@@ -115,7 +115,7 @@ struct IconTile: View {
             } else if tab.isBlank {
                 Image(systemName: "plus.magnifyingglass")
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(live ? Palette.ink : Palette.muted)
+                    .foregroundStyle(live ? greys.ink : greys.secondary)
             } else {
                 Mark(icon: tab.icon, letter: tab.monogram, size: 16, dim: tab.asleep)
                     .opacity(live || hovering ? 1 : 0.85)

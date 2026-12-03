@@ -140,11 +140,11 @@ enum WhatsNew {
 
     /// Only the current release is shown. Release preparation verifies its version.
     static let notes: [Notes] = [
-        Notes(version: "0.4.31", date: "2 December 2026",
-              headline: "Get to know Moon",
-              new: ["Five illustrated pages introduce tabs, workspaces, sidebar tools, and private browsing."],
-              better: ["Revisit the tour from Moon → Welcome. Importing data and making Moon your default are optional."],
-              fixed: [])
+        Notes(version: "0.4.32", date: "3 December 2026",
+              headline: "Liquid Glass with clearer tabs",
+              new: [],
+              better: ["The Liquid Glass sidebar has a deeper translucent surface and a soft edge highlight in Light and Dark mode."],
+              fixed: ["Tab titles, shortcut numbers, and sidebar controls stay readable over bright or dark backgrounds."])
     ]
 }
 

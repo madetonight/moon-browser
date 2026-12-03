@@ -12,13 +12,14 @@ extension EnvironmentValues {
 }
 
 struct TabShortcutNumber: View {
+    @Environment(\.greys) private var greys
     let number: Int
 
     var body: some View {
         Text(String(number))
             .font(.system(size: 11, weight: .medium))
             .monospacedDigit()
-            .foregroundStyle(Palette.ink.opacity(0.65))
+            .foregroundStyle(greys.isGlass ? greys.secondary : Palette.ink.opacity(0.65))
             .frame(width: 15, height: 15)
             .allowsHitTesting(false)
             .accessibilityLabel("Command \(number)")

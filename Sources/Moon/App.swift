@@ -656,7 +656,7 @@ struct ContentView: View {
     }
 
     private var sidebarBackdrop: some View {
-        MoonLiquidGlassSurface()
+        MoonDesktopBackdrop()
             .frame(width: browser.prefs.columnWidth)
             .clipped()
             .allowsHitTesting(false)
