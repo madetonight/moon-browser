@@ -27,8 +27,10 @@ binary_dir="$(swift build -c "$configuration" --scratch-path "$scratch" --show-b
 framework_source="$scratch/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework"
 [[ -d "$framework_source" ]] || { print -u2 "Pinned Sparkle framework is missing"; exit 1; }
 mkdir -p "$PWD/build"
-final_app="$PWD/build/$app_name"
-staging="$(mktemp -d "$PWD/build/.Moon-build.XXXXXX")"
+output_dir="${MOON_BUILD_OUTPUT_DIR:-$PWD/build}"
+[[ "$output_dir" == /* && -d "$output_dir" ]] || { print -u2 "Build output must be an existing absolute directory"; exit 2; }
+final_app="$output_dir/$app_name"
+staging="$(mktemp -d "$output_dir/.Moon-build.XXXXXX")"
 app="$staging/$app_name"
 entitlements=""
 previous=""

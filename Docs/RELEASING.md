@@ -73,8 +73,8 @@ MOON_ALLOW_SIGNING=1 Scripts/prepare-beta-update.sh
 ```
 
 The plan is read-only and does not contact Keychain. Preparation builds
-build/MoonReleaseCandidate.app with the configured feed enabled, leaving the
-normal build/Moon.app unchanged. It reuses verified signed helpers where possible,
+a temporary Moon.app with the configured feed enabled and removes the app
+bundle after packaging. It leaves the normal build/Moon.app alone. It reuses verified signed helpers where possible,
 verifies the candidate, creates the one DMG, generates the signed appcast with
 embedded notes and only the newest version, verifies signatures and
 version/length/URL/minimum macOS, and creates local checksums in dist-release.*. It neither

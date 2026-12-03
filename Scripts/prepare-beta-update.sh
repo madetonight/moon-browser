@@ -18,7 +18,7 @@ prefix=os.environ.get('MOON_DOWNLOAD_URL_PREFIX',f'https://github.com/madetonigh
 u=urlsplit(prefix)
 if u.scheme!='https' or not u.hostname or u.username is not None or u.password is not None or u.query or u.fragment or not prefix.endswith('/'):
     raise SystemExit('Use a public HTTPS download directory ending in /, without credentials, query or fragment')
-print(json.dumps({'channel':'beta','version':version,'build':build,'archive':f'Moon-{version}-arm64.dmg','download_prefix':prefix,'feed':i['SUFeedURL'],'candidate':'build/MoonReleaseCandidate.app','normal_app_untouched':True,'notarization_required':False,'signed_feed_required':True}))
+print(json.dumps({'channel':'beta','version':version,'build':build,'archive':f'Moon-{version}-arm64.dmg','download_prefix':prefix,'feed':i['SUFeedURL'],'candidate':'temporary Moon.app','normal_app_untouched':True,'notarization_required':False,'signed_feed_required':True}))
 PY
 )"
 if [[ "$mode" == --plan ]]; then printf '%s\n' "$plan"; exit 0; fi
@@ -29,19 +29,22 @@ sparkle="$PWD/.build/artifacts/sparkle/Sparkle/bin"
 
 # Uses the same installed development certificate as local builds. The existing
 # signed helper cache avoids repeated developer-key signing for Sparkle helpers.
-MOON_REQUIRE_SIGNED_HELPER_CACHE=1 MOON_APP_NAME=MoonReleaseCandidate.app MOON_UPDATE_FEED_READY=1 ./build.sh release
-candidate="$PWD/build/MoonReleaseCandidate.app"
+package_root="$(mktemp -d /private/tmp/.moon-beta.XXXXXX)"
+trap 'rm -rf "$package_root"' EXIT
+MOON_REQUIRE_SIGNED_HELPER_CACHE=1 MOON_BUILD_OUTPUT_DIR="$package_root" MOON_APP_NAME=Moon.app \
+  MOON_BUNDLE_ID=org.moonbrowser.Moon MOON_SPACES_PREVIEW= MOON_UPDATE_FEED_READY=1 ./build.sh release
+candidate="$package_root/Moon.app"
 codesign --verify --deep --strict "$candidate"
 public_key="$("$sparkle/generate_keys" --account org.moonbrowser.Moon -p)"
 [[ "$public_key" == "$(cat Support/UpdatePublicKey.txt)" ]] || { printf '%s\n' 'The update key does not match Moon.' >&2; exit 1; }
 
 release_dir="$(mktemp -d "$PWD/dist-release.XXXXXX")"
-trap 'printf "Beta evidence retained at %s\n" "$release_dir"' EXIT
 # The one DMG serves both manual installation and Sparkle updates.
 archive="$release_dir/Moon-$version-arm64.dmg"
-disk_root="$(mktemp -d /private/tmp/Moon-dmg.XXXXXX)"
+disk_root="$package_root/disk"
+mkdir "$disk_root"
 cleanup() {
-  rm -rf "$disk_root"
+  rm -rf "$package_root"
   printf 'Beta evidence retained at %s\n' "$release_dir"
 }
 trap cleanup EXIT
@@ -67,4 +70,4 @@ checksums={name:hashlib.sha256((folder/name).read_bytes()).hexdigest() for name 
 plan['checksums']=checksums;plan['published']=False
 (folder/'release-plan.json').write_text(json.dumps(plan,indent=2)+'\n')
 PY
-printf '%s\n' 'Verified beta prepared locally; nothing was uploaded. Publish the one DMG installer, then the signed appcast in the repository. Source remains in GitHub. Bootstrap the connected candidate manually, then test a real later in-app upgrade.'
+printf '%s\n' 'Verified beta prepared locally; nothing was uploaded. Publish the one DMG installer, then the signed appcast in the repository. Source remains in GitHub. Install Moon.app from the DMG when bootstrapping manually.'

@@ -1,22 +1,22 @@
 {
   "repository": "madetonight/moon-browser",
-  "tag": "v0.4.26-beta",
-  "build": "2026120101",
-  "title": "Moon 0.4.26 beta",
+  "tag": "v0.4.27-beta",
+  "build": "2026120201",
+  "title": "Moon 0.4.27 beta",
   "keep_latest_only": true,
   "assets": [
     {
-      "name": "Moon-0.4.26-arm64.dmg",
-      "size": 5366071,
-      "sha256": "dfe701ad21345672f94349494519359519d53ff3f1d26cfa67221f4e3c83c071",
-      "blob": "ccf2edf0f61d8a3a7b6ed6371935eb2e41fc3991"
+      "name": "Moon-0.4.27-arm64.dmg",
+      "blob": "7f2824a39551e11f0a09fca1749772652f335ebc",
+      "size": 5365562,
+      "sha256": "c5e887880dfaa0cc72542ccf1331ad1a245e9c7649f051e678c946c9c9433694"
     }
   ],
   "feed": {
     "name": "appcast.xml",
-    "size": 1960,
-    "sha256": "3595b3e4a73b19e6f7eeab10beeca98041a62f684d378a73ee8f182e7c08ff2c",
-    "blob": "d01ed53db83adac90006ec7755b3a501c5cda226"
+    "blob": "d769a4f18645e6cbbc751e4471108b86ed994ad3",
+    "size": 1807,
+    "sha256": "f968af0543495175898923d7d1cddff1dbc816a2a399912880d1c772f15cf114"
   },
-  "notes": "# Moon 0.4.26 beta\n\n- Choose, change, or remove a profile photo from the **…** menu in **Settings → Profiles**. Each photo appears on its profile’s switcher button.\n- Window sessions and extension buttons do less work during everyday browsing.\n- A queued save can no longer recreate a deleted space’s session file.\n\nThis Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization.\n"
+  "notes": "- Release packaging stages Moon.app in a temporary directory and cleans it up after building the installer. Install or launch Moon from Applications.\n\nThis Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization."
 }

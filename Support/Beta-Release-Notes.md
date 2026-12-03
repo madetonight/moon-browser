@@ -1,7 +1,5 @@
-# Moon 0.4.26 beta
+# Moon 0.4.27 beta
 
-- Choose, change, or remove a profile photo from the **…** menu in **Settings → Profiles**. Each photo appears on its profile’s switcher button.
-- Window sessions and extension buttons do less work during everyday browsing.
-- A queued save can no longer recreate a deleted space’s session file.
+- Release packaging stages Moon.app in a temporary directory and cleans it up after building the installer. Install or launch Moon from Applications.
 
 This Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization.

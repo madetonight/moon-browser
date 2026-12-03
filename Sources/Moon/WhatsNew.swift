@@ -140,11 +140,11 @@ enum WhatsNew {
 
     /// Only the current release is shown. Release preparation verifies its version.
     static let notes: [Notes] = [
-        Notes(version: "0.4.26", date: "1 December 2026",
-              headline: "A photo for each profile",
-              new: ["Choose a profile photo from its menu in Settings → Profiles. It appears in Settings and on that profile’s switcher button."],
-              better: ["Moon does less work when saving window sessions and updating extension buttons."],
-              fixed: ["A queued session save can no longer recreate a deleted space’s session file."])
+        Notes(version: "0.4.27", date: "2 December 2026",
+              headline: "Moon in Applications",
+              new: [],
+              better: [],
+              fixed: ["Release packaging now uses a temporary Moon.app and removes it after creating the installer, so it cannot compete with the installed browser."])
     ]
 }
 
