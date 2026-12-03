@@ -495,7 +495,7 @@ struct ContentView: View {
             // that survives the transition is not a white band across the top.
             // With the tabs down the side, the ground the page's card and the
             // column sit on (see CardEdge).
-            MoonWindowGround(glass: windowGlass, fullscreen: fullscreenTab != nil, cards: cards)
+            MoonWindowGround(material: windowMaterial, fullscreen: fullscreenTab != nil, cards: cards)
 
             // One stage, always. It starts beside the column and under the
             // strip, not behind them — a page sliding beneath floating chrome
@@ -624,8 +624,8 @@ struct ContentView: View {
         browser.asCards && fullscreenTab == nil
     }
 
-    private var windowGlass: Bool {
-        browser.prefs.liquidGlass && !reduceTransparency && fullscreenTab == nil
+    private var windowMaterial: WindowMaterial {
+        reduceTransparency || fullscreenTab != nil ? .solid : browser.prefs.windowMaterial
     }
 
     /// The card's gap on the side away from the column, and along the bottom.
@@ -848,7 +848,7 @@ struct ContentView: View {
                 if let job = browser.fileImport { ImportProgress(browser: browser, job: job) }
             }
             .environment(\.tabShortcutNumbers, browser.tabShortcutNumbers)
-            .environment(\.moonWindowGlass, windowGlass)
+            .environment(\.moonWindowMaterial, windowMaterial)
             // The field comes on its spring, and goes quickly: once Return
             // is pressed the page is on its way, and the field is not what
             // there is to watch.
@@ -861,13 +861,10 @@ struct ContentView: View {
                 // The ground the page's card sits on, or the page's own.
                 if let window { updateWindowGround(window) }
             }
-            .onChange(of: browser.prefs.liquidGlass) { _, _ in
+            .onChange(of: windowMaterial) { _, _ in
                 if let window { updateWindowGround(window) }
             }
             .onChange(of: browser.prefs.chromeColors) { _, _ in
-                if let window { updateWindowGround(window) }
-            }
-            .onChange(of: reduceTransparency) { _, _ in
                 if let window { updateWindowGround(window) }
             }
             .onChange(of: browser.activeID) { _, _ in
@@ -1127,7 +1124,7 @@ struct ContentView: View {
     }
 
     private func updateWindowGround(_ window: NSWindow) {
-        let glass = browser.prefs.liquidGlass && !reduceTransparency
+        let glass = windowMaterial.isGlass
         window.isOpaque = !glass
         window.backgroundColor = glass ? .clear : (browser.asCards ? Palette.NS.frame : Palette.NS.ground)
         window.invalidateShadow()

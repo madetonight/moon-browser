@@ -135,10 +135,10 @@ enum SettingsIndex {
     // MARK: - rows
 
     static let items: [SettingsItem] = ([
-        .init(id: "appearance.glass", group: "window", icon: "square.on.square", title: "Liquid Glass",
-              detail: "A continuous translucent background that reaches the window edges.",
-              more: "Uses macOS Liquid Glass. Reduce Transparency in System Settings switches to a solid background.",
-              keys: ["liquidGlass"], words: ["material", "transparent", "frosted"]),
+        .init(id: "appearance.glass", group: "window", icon: "square.on.square", title: "Window material",
+              detail: "Choose the background for Moon’s window and chrome.",
+              more: "Frosted keeps Moon’s subtle translucency. Liquid Glass uses the native macOS material. Reduce Transparency switches to a solid background.",
+              keys: [WindowMaterial.key, "liquidGlass"], words: ["liquid glass", "transparent", "frosted"]),
         // General
         .init(id: "general.default", group: "browser", icon: "link.badge.plus",
               title: "Open links from other apps", detail: "Make Moon the browser Mail, Slack and the rest send links to",

@@ -1,22 +1,22 @@
 {
   "repository": "madetonight/moon-browser",
-  "tag": "v0.4.28-beta",
-  "build": "2026120202",
-  "title": "Moon 0.4.28 beta",
+  "tag": "v0.4.29-beta",
+  "build": "2026120203",
+  "title": "Moon 0.4.29 beta",
   "keep_latest_only": true,
   "assets": [
     {
-      "name": "Moon-0.4.28-arm64.dmg",
-      "blob": "74d8651f8aaa95c774b76381e2130f19dc613ec6",
-      "size": 5385193,
-      "sha256": "62171512d6ee6de68179d6f0e7544f63ca1f090e8cfbad76b20b7cb053619062"
+      "name": "Moon-0.4.29-arm64.dmg",
+      "blob": "52f2051d3bef4a98b469e17b5b71a77a4100af91",
+      "size": 5389674,
+      "sha256": "b08a6ad0a77baadb1424549c7bb4b54134ce774d267b6bc3f77a301bfa097428"
     }
   ],
   "feed": {
     "name": "appcast.xml",
-    "blob": "a0be392bce5568627e71e45a6a4273b9eedcf62d",
-    "size": 2027,
-    "sha256": "9212cf865684be837ebb22e96d85c1d892fc123a5a4f890c578fcda1feb68fb3"
+    "blob": "c5330206639ce9c3e085da6496bc4101713a2af0",
+    "size": 1936,
+    "sha256": "cee57d34fbedcffcb38e9160139454bb327883d5f67067fd22f66deda4ee627b"
   },
-  "notes": "- Command-click tabs or Shift-click a range, then right-click the selection to close it or move it into a new or existing group.\n- Settings has a compact section picker in narrow windows. Long sidebar lists scroll without pushing the header out of view.\n- Restored tabs defer WebKit setup until they need it, and sidebar rows update from a smaller set of state changes.\n\nThis Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization."
+  "notes": "- Choose native macOS Liquid Glass in **Settings → Appearance → Window material**. The glass background continues through the docked sidebar.\n- Solid and Frosted are also available. Moon preserves the previous Glass setting as Frosted and respects macOS Reduce Transparency.\n\nThis Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization."
 }

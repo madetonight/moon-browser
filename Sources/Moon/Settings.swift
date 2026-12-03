@@ -562,7 +562,15 @@ struct SettingsPanel: View {
         case "tabs.reading": Switch(on: $prefs.showsReading)
         case "tabs.give": Switch(on: $prefs.tabsGive)
         case "bookmarks.bar": Switch(on: $prefs.bookmarksBar)
-        case "appearance.glass": Switch(on: $prefs.liquidGlass)
+        case "appearance.glass":
+            Picker("Window material", selection: $prefs.windowMaterial) {
+                ForEach(WindowMaterial.allCases) { material in
+                    Text(material.title).tag(material)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .fixedSize()
         case "motion.light": Switch(on: $prefs.lightMotion)
         case "note.split": Always()
         default: EmptyView()

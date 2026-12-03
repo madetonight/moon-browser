@@ -285,7 +285,7 @@ final class SidebarPressTests: XCTestCase {
 
     func testRapidHoverSwitchingClosesOnlyTheFinalHoveredTab() async throws {
         let browser = makeBrowser()
-        browser.prefs.liquidGlass = true
+        browser.prefs.windowMaterial = .frosted
         let tabs = browser.tabs
         let active = browser.activeID
         let window = makeWindow(browser)
@@ -467,10 +467,10 @@ final class SidebarPressTests: XCTestCase {
         activationPolicy = NSApp.activationPolicy()
         NSApp.setActivationPolicy(.prohibited)
         let prefs = Shared.prefs
-        let layout = (prefs.sideIcons, prefs.sidePosition, prefs.sideHides, prefs.sideWidth, prefs.liquidGlass)
+        let layout = (prefs.sideIcons, prefs.sidePosition, prefs.sideHides, prefs.sideWidth, prefs.windowMaterial)
         let previous = (prefs.sidebar, prefs.usesTabGroups, prefs.splitView, prefs.listsPins, prefs.roomyTabs, prefs.usesSpaces)
         restorePreferences = {
-            (prefs.sideIcons, prefs.sidePosition, prefs.sideHides, prefs.sideWidth, prefs.liquidGlass) = layout
+            (prefs.sideIcons, prefs.sidePosition, prefs.sideHides, prefs.sideWidth, prefs.windowMaterial) = layout
             (prefs.sidebar, prefs.usesTabGroups, prefs.splitView, prefs.listsPins, prefs.roomyTabs, prefs.usesSpaces) = previous
         }
         prefs.usesSpaces = false
@@ -478,7 +478,7 @@ final class SidebarPressTests: XCTestCase {
         prefs.sidePosition = .left
         prefs.sideHides = false
         prefs.sideWidth = Metrics.side
-        prefs.liquidGlass = false
+        prefs.windowMaterial = .solid
         let browser = Browser(record: WindowRecord())
         browsers.append(browser)
         browser.prefs.sidebar = true

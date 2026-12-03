@@ -281,11 +281,11 @@ final class PinDragTests: XCTestCase {
         activationPolicy = NSApp.activationPolicy()
         NSApp.setActivationPolicy(.prohibited)
         let prefs = Shared.prefs
-        let layout = (prefs.sideIcons, prefs.sidePosition, prefs.sideHides, prefs.sideWidth, prefs.liquidGlass)
+        let layout = (prefs.sideIcons, prefs.sidePosition, prefs.sideHides, prefs.sideWidth, prefs.windowMaterial)
         let previous = (prefs.sidebar, prefs.usesTabGroups, prefs.splitView, prefs.listsPins, prefs.roomyTabs,
                         prefs.usesSpaces, prefs.sharesPins)
         restorePreferences = {
-            (prefs.sideIcons, prefs.sidePosition, prefs.sideHides, prefs.sideWidth, prefs.liquidGlass) = layout
+            (prefs.sideIcons, prefs.sidePosition, prefs.sideHides, prefs.sideWidth, prefs.windowMaterial) = layout
             (prefs.sidebar, prefs.usesTabGroups, prefs.splitView, prefs.listsPins, prefs.roomyTabs,
              prefs.usesSpaces, prefs.sharesPins) = previous
         }
@@ -294,7 +294,7 @@ final class PinDragTests: XCTestCase {
         prefs.sidePosition = .left
         prefs.sideHides = false
         prefs.sideWidth = Metrics.side
-        prefs.liquidGlass = false
+        prefs.windowMaterial = .solid
         let browser = Browser(record: WindowRecord())
         browsers.append(browser)
         browser.prefs.sidebar = true

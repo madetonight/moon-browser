@@ -10,19 +10,66 @@ enum SidebarSurface {
 }
 
 extension EnvironmentValues {
-    @Entry var moonWindowGlass = false
+    @Entry var moonWindowMaterial: WindowMaterial = .solid
+    var moonWindowGlass: Bool { moonWindowMaterial.isGlass }
 }
 
-/// Glass is an explicit local option.
 struct MoonWindowGround: View {
-    let glass: Bool
+    let material: WindowMaterial
     let fullscreen: Bool
     let cards: Bool
+
     var body: some View {
-        if fullscreen { Color.black }
-        else if glass { MoonGlassSurface() }
-        else { cards ? Palette.frame : Palette.ground }
+        if fullscreen {
+            Color.black
+        } else {
+            switch material {
+            case .solid:
+                cards ? Palette.frame : Palette.ground
+            case .frosted:
+                MoonGlassSurface()
+            case .liquidGlass:
+                MoonLiquidGlassSurface()
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
     }
+}
+
+/// The desktop material supplies the backdrop for one native AppKit glass plane.
+/// Keep the plane's edge outside the window so the native window contour is its perimeter.
+private struct MoonLiquidGlassSurface: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView {
+        let surface = NSView()
+        let backdrop = NSVisualEffectView()
+        backdrop.material = .sidebar
+        backdrop.blendingMode = .behindWindow
+        backdrop.state = .followsWindowActiveState
+
+        let glass = NSGlassEffectView()
+        glass.style = .regular
+        glass.cornerRadius = 0
+        glass.contentView = NSView()
+
+        backdrop.translatesAutoresizingMaskIntoConstraints = false
+        glass.translatesAutoresizingMaskIntoConstraints = false
+        surface.addSubview(backdrop)
+        surface.addSubview(glass)
+        NSLayoutConstraint.activate([
+            backdrop.leadingAnchor.constraint(equalTo: surface.leadingAnchor),
+            backdrop.trailingAnchor.constraint(equalTo: surface.trailingAnchor),
+            backdrop.topAnchor.constraint(equalTo: surface.topAnchor),
+            backdrop.bottomAnchor.constraint(equalTo: surface.bottomAnchor),
+            glass.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: -30),
+            glass.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: 30),
+            glass.topAnchor.constraint(equalTo: surface.topAnchor, constant: -30),
+            glass.bottomAnchor.constraint(equalTo: surface.bottomAnchor, constant: 30),
+        ])
+        return surface
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {}
 }
 
 /// A single glass plane over the desktop's blurred colors, with an

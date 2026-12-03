@@ -9,6 +9,7 @@ import SwiftUI
 struct SideBar: View {
     @ObservedObject var browser: Browser
     @ObservedObject var prefs: Preferences
+    @Environment(\.moonWindowMaterial) private var windowMaterial
     /// On the window's ground, beside the page's card (see CardEdge): the
     /// ground's colour and no edge of its own, the card's edge being the line.
     private var onFrame: Bool { browser.sidebarUsesFramePalette }
@@ -170,9 +171,7 @@ struct SideBar: View {
         .clipped()
         .onAppear { SpaceSwipe.shared.start(for: browser) }
         .background {
-            // A revealed sidebar can sit over a live page. Its original
-            // opaque surface also keeps the layout and contrast mode-independent.
-            (landing ? greys.hover : onFrame ? Palette.frame : Palette.ground)
+            sidebarGround
                 .clipShape(RoundedRectangle(cornerRadius: roundedSurface ? SidebarSurface.radius : 0, style: .continuous))
                 .padding(surfaceInsets)
                 .overlay {
@@ -199,6 +198,14 @@ struct SideBar: View {
         // The last square made the first row changes nothing in the row's
         // order; only how many of each there are.
         .animation(Motion.settle, value: browser.listedPins.count)
+    }
+
+    private var sidebarGround: Color {
+        if landing { return greys.hover }
+        // A pinned sidebar shares the window background. A revealed sidebar
+        // sits over a live page and needs a solid fill for legibility.
+        if windowMaterial == .liquidGlass && !roundedSurface { return .clear }
+        return onFrame ? Palette.frame : Palette.ground
     }
 
     /// The column's edge: pull it to make the column wider or narrower,

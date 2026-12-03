@@ -83,6 +83,28 @@ enum SidebarPosition: String, CaseIterable, Identifiable {
     }
 }
 
+enum WindowMaterial: String, CaseIterable, Identifiable {
+    case solid, frosted, liquidGlass
+
+    var id: String { rawValue }
+    var isGlass: Bool { self != .solid }
+
+    var title: String {
+        switch self {
+        case .solid: return "Solid"
+        case .frosted: return "Frosted"
+        case .liquidGlass: return "Liquid Glass"
+        }
+    }
+
+    static let key = "appearance.windowMaterial"
+
+    static func load(from store: UserDefaults) -> Self {
+        if let saved = store.string(forKey: key).flatMap(Self.init(rawValue:)) { return saved }
+        return store.bool(forKey: "liquidGlass") ? .frosted : .solid
+    }
+}
+
 @MainActor
 final class Preferences: ObservableObject {
     private let store = Store.settings
@@ -94,12 +116,17 @@ final class Preferences: ObservableObject {
         }
     }
 
-    /// Back, forward and reload before the tabs rather than after them, with
-    /// the tabs across the top. Off unless asked for.
-    @Published var liquidGlass = Store.settings.bool(forKey: "liquidGlass") {
-        didSet { Store.settings.set(liquidGlass, forKey: "liquidGlass") }
+    @Published var windowMaterial = WindowMaterial.load(from: Store.settings) {
+        didSet {
+            store.set(windowMaterial.rawValue, forKey: WindowMaterial.key)
+            store.set(windowMaterial.isGlass, forKey: "liquidGlass")
+        }
     }
 
+    var liquidGlass: Bool { windowMaterial.isGlass }
+
+    /// Back, forward and reload before the tabs rather than after them, with
+    /// the tabs across the top.
     @Published var navigationLeft: Bool {
         didSet { store.set(navigationLeft, forKey: "toolbar.left") }
     }
