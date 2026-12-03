@@ -3832,6 +3832,8 @@ final class Bench {
                 browser.extendTabSelection(to: front, modifiers: .command)
             }
             reply()
+        case "groupPicked": browser.groupPickedTabs(); reply()
+        case "closePicked": browser.closePickedTabs(); reply()
         case "pairPicked":
             // The tab menu's Open 2 Tabs in Split View, right-clicked on id.
             browser.pairPickedTabs(focus: tab())
@@ -3941,6 +3943,7 @@ final class Bench {
             "selected": browser.tabs.filter { browser.selectedTabIDs.contains($0.id) }.map { Bench.short($0) },
             "pickedPair": browser.pickedPair.map { [Bench.short($0.left), Bench.short($0.right)] } ?? [],
             "pickedPaired": browser.pickedTabsArePaired,
+            "restoreConfigurationCount": Bench.bodies["restore.configuration", default: 0],
         ]
     }
 

@@ -1216,11 +1216,26 @@ struct TabMenu: View {
     let close: () -> Void
 
     var body: some View {
-        singleMenu
-        if browser.selectedTabIDs.contains(tab.id) && browser.visibleSelectedTabCount > 1 {
-            Divider()
+        let count = browser.visibleSelectedTabCount
+        if count > 1, browser.selectedTabIDs.contains(tab.id) {
+            if browser.canGroupPickedTabs {
+                Menu("Move Selected Tabs to Group") {
+                    Button("New Group…") { browser.groupPickedTabs() }
+                    ForEach(browser.tabGroups) { group in
+                        Button(group.name) { browser.groupPickedTabs(into: group.id) }
+                    }
+                }
+            }
             Button("Copy Addresses") { browser.copySelectedTabLinks() }
                 .disabled(browser.selectedTabLinkCount == 0)
+            if browser.prefs.splitView && !browser.pickedTabsArePaired {
+                Button("Open 2 Tabs in Split View") { browser.pairPickedTabs(focus: tab) }
+                    .disabled(browser.pickedPair == nil)
+            }
+            Divider()
+            Button("Close \(count) Selected Tabs", role: .destructive) { browser.closePickedTabs() }
+        } else {
+            singleMenu
         }
     }
 

@@ -140,11 +140,11 @@ enum WhatsNew {
 
     /// Only the current release is shown. Release preparation verifies its version.
     static let notes: [Notes] = [
-        Notes(version: "0.4.27", date: "2 December 2026",
-              headline: "Moon in Applications",
-              new: [],
-              better: [],
-              fixed: ["Release packaging now uses a temporary Moon.app and removes it after creating the installer, so it cannot compete with the installed browser."])
+        Notes(version: "0.4.28", date: "2 December 2026",
+              headline: "Work with several tabs at once",
+              new: ["Command-click individual tabs or Shift-click a range, then right-click the selection to close it or move it into a group."],
+              better: ["Moon restores tab lists before setting up their web views, and sidebar rows update when their own state changes."],
+              fixed: ["Settings fits narrower windows, and long sidebar lists scroll below the header."])
     ]
 }
 

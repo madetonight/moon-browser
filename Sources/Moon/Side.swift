@@ -35,16 +35,6 @@ struct SideBar: View {
     @State private var crossing: PinDrop.Crossing?
     /// Where the blocks are, for working that out.
     @State private var frames = ColumnFrames()
-    /// Whether this space's rows fit under the pins without scrolling: set
-    /// only when the answer changes, from the room under the pins and what
-    /// the rows add up to, which are kept where changing them draws nothing.
-    @State private var fits = true
-    @State private var room = Room()
-    private final class Room {
-        var height: CGFloat = .infinity
-        var needed: CGFloat = 0
-    }
-
     /// A tab's line: taller with roomier tabs turned on.
     private var rowHeight: CGFloat { prefs.sideRow }
     private static let gap: CGFloat = 2
@@ -299,57 +289,47 @@ struct SideBar: View {
             // was built again on every change of layout in the one it
             // did, every row of it each time the pointer crossed a
             // row (Bench "hoversweep": 22 rows a crossing, not 2).
-            let needed = rowsHeight
-            Group {
-                if fits {
-                    rows
-                } else {
-                    ScrollViewReader { proxy in
-                        // The scroll view reaches into the margin on
-                        // the right and the rows keep it inside, so the
-                        // system's bar lands in the margin beside them
-                        // rather than over the cross on the tab under the
-                        // pointer. The column's edge lies over that margin
-                        // and answers first, so the bar never fights the
-                        // resize; the wheel and the trackpad still scroll.
-                        ScrollView(.vertical) {
-                            rows.padding(.trailing, 10)
-                        }
-                        .padding(.trailing, -10)
-                        // The tab you go to is the tab you see — ⌘1–⌘9,
-                        // ⇧⌘], a link opening beside the one on screen.
-                        .onChange(of: browser.activeID) { _, id in
-                            guard let id else { return }
-                            let representative = browser.activeSplit?.left ?? id
-                            withAnimation(Motion.glide) { proxy.scrollTo(representative) }
-                        }
-                        // A turn of the run loop later, as the row across
-                        // the top does it (TabBar.reveal): the folded
-                        // column comes out mid-animation, and asked at
-                        // once, before the rows had their height, the
-                        // scroll could be dropped and the tab you were on
-                        // left out of sight.
-                        .onAppear {
-                            guard let id = browser.activeID else { return }
-                            DispatchQueue.main.async {
-                                proxy.scrollTo(browser.activeSplit?.left ?? id, anchor: .center)
+            GeometryReader { viewport in
+                Group {
+                    if rowsHeight <= viewport.size.height {
+                        rows
+                    } else {
+                        ScrollViewReader { proxy in
+                            // The scroll view reaches into the margin on
+                            // the right and the rows keep it inside, so the
+                            // system's bar lands in the margin beside them
+                            // rather than over the cross on the tab under the
+                            // pointer. The column's edge lies over that margin
+                            // and answers first, so the bar never fights the
+                            // resize; the wheel and the trackpad still scroll.
+                            ScrollView(.vertical) {
+                                rows.padding(.trailing, 10)
+                            }
+                            .padding(.trailing, -10)
+                            // The tab you go to is the tab you see — ⌘1–⌘9,
+                            // ⇧⌘], a link opening beside the one on screen.
+                            .onChange(of: browser.activeID) { _, id in
+                                guard let id else { return }
+                                let representative = browser.activeSplit?.left ?? id
+                                withAnimation(Motion.glide) { proxy.scrollTo(representative) }
+                            }
+                            // A turn of the run loop later, as the row across
+                            // the top does it (TabBar.reveal): the folded
+                            // column comes out mid-animation, and asked at
+                            // once, before the rows had their height, the
+                            // scroll could be dropped and the tab you were on
+                            // left out of sight.
+                            .onAppear {
+                                guard let id = browser.activeID else { return }
+                                DispatchQueue.main.async {
+                                    proxy.scrollTo(browser.activeSplit?.left ?? id, anchor: .center)
+                                }
                             }
                         }
+                        .id(browser.spaceID)
                     }
-                    .id(browser.spaceID)
                 }
-            }
-            // The whole room under the pins, to be measured. A
-            // window changing size, or a tab opened or closed,
-            // builds nothing until the rows stop fitting or start.
-            .frame(maxHeight: .infinity, alignment: .top)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
-                room.height = $0
-                refit()
-            }
-            .onChange(of: needed, initial: true) { _, needed in
-                room.needed = needed
-                refit()
+                .frame(width: viewport.size.width, height: viewport.size.height, alignment: .topLeading)
             }
         }
         // Every block measured in one space, for a tab carried
@@ -358,11 +338,6 @@ struct SideBar: View {
         .animation(Motion.settle, value: crossing)
         .padding(.horizontal, 10)
         .frame(width: pageWidth, alignment: .topLeading)
-    }
-
-    private func refit() {
-        let now = room.needed <= room.height
-        if fits != now { fits = now }
     }
 
     /// Another space's rows, drawn with the same pieces as this one's so the
@@ -397,6 +372,7 @@ struct SideBar: View {
                                 } else {
                                     SideRow(browser: browser, prefs: prefs, tab: tab, live: tab.id == row.active,
                                             close: {}, interactive: false)
+                                        .equatable()
                                 }
                             }
                         }
@@ -502,6 +478,7 @@ struct SideBar: View {
             SideRow(browser: browser, prefs: prefs, tab: tab,
                     live: tab.id == activeID, close: close,
                     interactive: interactive)
+                .equatable()
         }
     }
 
@@ -622,6 +599,7 @@ struct SideBar: View {
                         SideRow(browser: browser, prefs: prefs, tab: tab,
                                 live: tab.id == browser.activeID,
                                 close: { browser.close(tab) })
+                            .equatable()
                     }
                 }
                     .modifier(Carried(index: index, count: pins.count,
@@ -895,12 +873,12 @@ struct SideBar: View {
     @ViewBuilder
     private var newTab: some View {
         if icons {
-            Quiet(icon: "plus", title: "", height: rowHeight, size: prefs.sideTitle, centred: true) { browser.newTab(fresh: true) }
+            Quiet(icon: "plus", title: "", height: rowHeight, size: prefs.sideTitle, centred: true, contrast: true) { browser.newTab(fresh: true) }
                 .accessibilityLabel("New tab")
                 .help("New Tab")
                 .padding(.top, SideBar.gap)
         } else {
-            Quiet(icon: "plus", title: "New tab", height: rowHeight, size: prefs.sideTitle) { browser.newTab(fresh: true) }
+            Quiet(icon: "plus", title: "New tab", height: rowHeight, size: prefs.sideTitle, contrast: true) { browser.newTab(fresh: true) }
                 .padding(.top, SideBar.gap)
         }
     }
@@ -1087,22 +1065,46 @@ private struct PinSquare: View {
 }
 
 /// One tab, as a line in the column.
-private struct SideRow: View {
+private struct SideRow: View, Equatable {
     @Environment(\.greys) private var greys
     @Environment(\.tabShortcutNumbers) private var shortcutNumbers
-    @ObservedObject var browser: Browser
+    let browser: Browser
     @ObservedObject var prefs: Preferences
     @ObservedObject var tab: Tab
     let live: Bool
     let close: () -> Void
-    var interactive = true
+    let interactive: Bool
+    let editing: Bool
+    let picked: Bool
+    let peek: Tab?
+    let editingRefusals: Int
+    private let tabIdentity: ObjectIdentifier
+
+    init(browser: Browser, prefs: Preferences, tab: Tab, live: Bool, close: @escaping () -> Void,
+         interactive: Bool = true) {
+        self.browser = browser
+        self.prefs = prefs
+        self.tab = tab
+        tabIdentity = ObjectIdentifier(tab)
+        self.live = live
+        self.close = close
+        self.interactive = interactive
+        editing = interactive && browser.editingTab == tab.id
+        picked = interactive && browser.selectedTabIDs.contains(tab.id)
+        peek = interactive && browser.peekFrom == tab.id ? browser.peekTab : nil
+        editingRefusals = editing ? browser.refusals : 0
+    }
+
+    nonisolated static func == (lhs: SideRow, rhs: SideRow) -> Bool {
+        lhs.browser === rhs.browser && lhs.tabIdentity == rhs.tabIdentity
+            && lhs.live == rhs.live && lhs.interactive == rhs.interactive && lhs.editing == rhs.editing
+            && lhs.picked == rhs.picked && lhs.peek === rhs.peek && lhs.editingRefusals == rhs.editingRefusals
+    }
 
     @State private var hovering = false
     @State private var selectedOnPress = false
     @State private var shake: CGFloat = 0
     @State private var pressed = false
-
-    private var editing: Bool { browser.editingTab == tab.id }
 
     /// The ring or the speaker, which stay for as long as the page loads or
     /// plays (or is muted) and so keep a place of their own at the end of the
@@ -1113,7 +1115,7 @@ private struct SideRow: View {
     private var speaker: Bool { !tab.loading && (tab.noisy || tab.muted) }
     /// A pinned row with a peek opened from it: the peek's icon at its end,
     /// as on a square's corner.
-    private var peeking: Bool { !editing && tab.pin != nil && browser.peekFrom == tab.id && browser.peekTab != nil }
+    private var peeking: Bool { !editing && tab.pin != nil && peek != nil }
     /// Keep the title visible; connection warnings get a separate indicator.
     private var warning: AtRest? { live && !editing ? AtRest.said(tab.restAddress, always: false) : nil }
 
@@ -1175,7 +1177,7 @@ private struct SideRow: View {
                 browser.select(tab)
             })
 
-            if peeking, let page = browser.peekTab {
+            if peeking, let page = peek {
                 // Under the pointer the cross takes its place, unless the
                 // ring or the speaker already holds the end of the row.
                 PeekBadge(page: page, size: 16)
@@ -1253,7 +1255,7 @@ private struct SideRow: View {
             if live, !editing, prefs.showsReading { SidebarReadingMark(meter: tab.meter) }
         }
         .overlay {
-            if browser.selectedTabIDs.contains(tab.id) {
+            if picked {
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
                     .strokeBorder(Palette.ink.opacity(0.35), lineWidth: 1)
                     .allowsHitTesting(false)
@@ -1279,7 +1281,7 @@ private struct SideRow: View {
         }
         .animation(nil, value: hovering)
         .animation(Motion.glide, value: editing)
-        .onChange(of: browser.refusals) { _, _ in
+        .onChange(of: editingRefusals) { _, _ in
             guard editing else { return }
             shake = 0
             withAnimation(.easeOut(duration: 0.5)) { shake = 1 }
@@ -1298,7 +1300,7 @@ private struct SideRow: View {
 
     @ViewBuilder
     private var ground: some View {
-        if live || browser.selectedTabIDs.contains(tab.id) {
+        if live || picked {
             RoundedRectangle(cornerRadius: 9, style: .continuous)
                 .fill(greys.wash)
         } else {
@@ -1337,6 +1339,7 @@ struct Quiet: View {
     var size: CGFloat = 12.5
     /// The icon alone, in the middle: the column of icons' new tab.
     var centred = false
+    var contrast = false
     let act: () -> Void
 
     @State private var hovering = false
@@ -1354,7 +1357,7 @@ struct Quiet: View {
                 }
                 Spacer(minLength: 0)
             }
-            .foregroundStyle(hovering ? Palette.ink : Palette.faint)
+            .foregroundStyle(hovering ? Palette.ink : contrast ? Palette.ink.opacity(0.65) : Palette.faint)
             .padding(.leading, centred ? 0 : 10)
             .frame(height: height)
             .frame(maxWidth: .infinity, alignment: .leading)

@@ -1,22 +1,22 @@
 {
   "repository": "madetonight/moon-browser",
-  "tag": "v0.4.27-beta",
-  "build": "2026120201",
-  "title": "Moon 0.4.27 beta",
+  "tag": "v0.4.28-beta",
+  "build": "2026120202",
+  "title": "Moon 0.4.28 beta",
   "keep_latest_only": true,
   "assets": [
     {
-      "name": "Moon-0.4.27-arm64.dmg",
-      "blob": "7f2824a39551e11f0a09fca1749772652f335ebc",
-      "size": 5365562,
-      "sha256": "c5e887880dfaa0cc72542ccf1331ad1a245e9c7649f051e678c946c9c9433694"
+      "name": "Moon-0.4.28-arm64.dmg",
+      "blob": "74d8651f8aaa95c774b76381e2130f19dc613ec6",
+      "size": 5385193,
+      "sha256": "62171512d6ee6de68179d6f0e7544f63ca1f090e8cfbad76b20b7cb053619062"
     }
   ],
   "feed": {
     "name": "appcast.xml",
-    "blob": "d769a4f18645e6cbbc751e4471108b86ed994ad3",
-    "size": 1807,
-    "sha256": "f968af0543495175898923d7d1cddff1dbc816a2a399912880d1c772f15cf114"
+    "blob": "a0be392bce5568627e71e45a6a4273b9eedcf62d",
+    "size": 2027,
+    "sha256": "9212cf865684be837ebb22e96d85c1d892fc123a5a4f890c578fcda1feb68fb3"
   },
-  "notes": "- Release packaging stages Moon.app in a temporary directory and cleans it up after building the installer. Install or launch Moon from Applications.\n\nThis Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization."
+  "notes": "- Command-click tabs or Shift-click a range, then right-click the selection to close it or move it into a new or existing group.\n- Settings has a compact section picker in narrow windows. Long sidebar lists scroll without pushing the header out of view.\n- Restored tabs defer WebKit setup until they need it, and sidebar rows update from a smaller set of state changes.\n\nThis Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization."
 }

@@ -105,13 +105,22 @@ struct SettingsPanel: View {
     /// left, the window's whole height, and the section down the middle of
     /// the rest.
     private var tabbed: some View {
-        HStack(spacing: 0) {
-            pages
-            Rectangle().fill(flatGlass ? Palette.ink.opacity(0.10) : Palette.hairline).frame(width: 1)
-            content
-                .padding(.top, 26)
-                .frame(maxWidth: 600)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 0) {
+                pages
+                Rectangle().fill(flatGlass ? Palette.ink.opacity(0.10) : Palette.hairline).frame(width: 1)
+                content
+                    .padding(.top, 26)
+                    .frame(maxWidth: 600)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }
+            .frame(minWidth: 680)
+            VStack(spacing: 0) {
+                compactNavigation
+                content
+                    .frame(maxWidth: 600)
+                    .frame(maxWidth: .infinity)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear { follow(asked) }
@@ -120,6 +129,32 @@ struct SettingsPanel: View {
             Store.settings.set(page.rawValue, forKey: "settings.page")
             browser.settingsMoved(to: page)
         }
+    }
+
+    private var compactNavigation: some View {
+        HStack(spacing: 12) {
+            FindField(text: $query, focus: $finding, flatGlass: flatGlass)
+                .frame(maxWidth: 230)
+            Spacer(minLength: 0)
+            Menu {
+                ForEach(Page.blocks.flatMap { $0 }) { item in
+                    Button {
+                        query = ""
+                        page = item
+                    } label: {
+                        Label(item.title, systemImage: item == page ? "checkmark" : item.icon)
+                    }
+                }
+            } label: {
+                Label("Sections", systemImage: "list.bullet")
+                    .labelStyle(.iconOnly)
+            }
+            .accessibilityLabel("Settings sections")
+            .help("Settings sections")
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(flatGlass ? Palette.ink.opacity(0.04) : Palette.wash.opacity(0.45))
     }
 
     private func follow(_ asked: String?) {
@@ -1107,33 +1142,39 @@ struct Pictures<Option: Hashable>: View {
     @Binding var selection: Option
 
     var body: some View {
-        HStack(alignment: .top, spacing: 14) {
-            ForEach(options, id: \.0) { option, title, picture in
-                let on = option == selection
-                Button { withAnimation(Motion.settle) { selection = option } } label: {
-                    VStack(spacing: 6) {
-                        picture
-                            .frame(width: 76, height: 50)
-                            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                    .strokeBorder(Palette.hairline, lineWidth: 1)
-                            )
-                            .padding(3)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 9.5, style: .continuous)
-                                    .strokeBorder(on ? Palette.ink : .clear, lineWidth: 2)
-                            )
-                        Text(title)
-                            .font(.system(size: 11.5, weight: on ? .medium : .regular))
-                            .foregroundStyle(on ? Palette.ink : Palette.muted)
-                    }
-                    .contentShape(Rectangle())
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 14) { buttons }
+                .fixedSize(horizontal: true, vertical: false)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 82), spacing: 10)], spacing: 12) { buttons }
+        }
+    }
+
+    private var buttons: some View {
+        ForEach(options, id: \.0) { option, title, picture in
+            let on = option == selection
+            Button { withAnimation(Motion.settle) { selection = option } } label: {
+                VStack(spacing: 6) {
+                    picture
+                        .frame(width: 76, height: 50)
+                        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .strokeBorder(Palette.hairline, lineWidth: 1)
+                        )
+                        .padding(3)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 9.5, style: .continuous)
+                                .strokeBorder(on ? Palette.ink : .clear, lineWidth: 2)
+                        )
+                    Text(title)
+                        .font(.system(size: 11.5, weight: on ? .medium : .regular))
+                        .foregroundStyle(on ? Palette.ink : Palette.muted)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(title)
-                .accessibilityAddTraits(on ? .isSelected : [])
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel(title)
+            .accessibilityAddTraits(on ? .isSelected : [])
         }
     }
 }

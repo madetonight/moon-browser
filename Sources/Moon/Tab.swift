@@ -284,7 +284,15 @@ final class Tab: ObservableObject, Identifiable {
     /// the reason there is.
     private(set) var built: PageView?
     var browserObservations: Set<AnyCancellable> = []
-    private var configuration: WKWebViewConfiguration
+    private var preparedConfiguration: WKWebViewConfiguration?
+    private let restoredSpace: UUID?
+    private var configuration: WKWebViewConfiguration {
+        if let preparedConfiguration { return preparedConfiguration }
+        Bench.count("restore.configuration")
+        let made = Web.configuration(shy: shy, space: restoredSpace)
+        preparedConfiguration = made
+        return made
+    }
     let extensionReturn = ExtensionReturnNavigation()
     let navigationLifecycle = NavigationLifecycle()
 
@@ -856,10 +864,13 @@ final class Tab: ObservableObject, Identifiable {
         return "New Tab"
     }
 
-    init(shy: Bool = false, bench: Bool = false, configuration: WKWebViewConfiguration? = nil) {
+    init(shy: Bool = false, bench: Bool = false, configuration: WKWebViewConfiguration? = nil,
+         restoredSpace: UUID? = nil) {
         self.shy = shy
         self.bench = bench
-        self.configuration = configuration ?? Web.configuration(shy: shy)
+        self.restoredSpace = restoredSpace
+        if let configuration { preparedConfiguration = configuration }
+        else if restoredSpace == nil { preparedConfiguration = Web.configuration(shy: shy) }
     }
 
     private func build() -> PageView {
@@ -1487,7 +1498,7 @@ final class Tab: ObservableObject, Identifiable {
             cover = nil
             discard()
         }
-        configuration = Web.configuration(space: space)
+        preparedConfiguration = Web.configuration(space: space)
     }
 
     /// Settings › Videos wait for a click, changed: the page's next view
@@ -1495,7 +1506,7 @@ final class Tab: ObservableObject, Identifiable {
     /// WebKit fixes it then — and its next page follows through its own
     /// autoplay policy (see Autoplay.apply).
     func playbackChanged() {
-        configuration.mediaTypesRequiringUserActionForPlayback = Web.playback
+        preparedConfiguration?.mediaTypesRequiringUserActionForPlayback = Web.playback
     }
 
     /// Whether the page holds something typed and not yet sent — a draft, a

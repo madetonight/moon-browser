@@ -4469,6 +4469,43 @@ final class Browser: NSObject, ObservableObject {
         }
     }
 
+    private var pickedGroupableTabs: [Tab] {
+        pickedTabs.filter { $0.pin == nil && !$0.shy && !$0.bench }
+    }
+
+    var canGroupPickedTabs: Bool { prefs.usesTabGroups && pickedGroupableTabs.count > 1 }
+
+    func groupPickedTabs(into existing: UUID? = nil) {
+        guard canGroupPickedTabs else { return }
+        let picked = pickedGroupableTabs
+        let grouped = Set(picked.flatMap { split(for: $0)?.tabs ?? [$0.id] })
+        let moving = tabs.filter { grouped.contains($0.id) }
+        let previous = Set(moving.compactMap(\.groupID))
+        let group = existing ?? UUID()
+        if existing == nil {
+            tabGroups.append(TabGroup(id: group, name: "Group \(tabGroups.count + 1)", collapsed: false))
+            editingGroupID = group
+        }
+        guard let destination = tabGroups.firstIndex(where: { $0.id == group }) else { return }
+        tabGroups[destination].collapsed = false
+        for tab in moving { tab.groupID = group }
+        for id in previous where id != group { removeEmptyGroup(id) }
+        clearTabSelection()
+        arrangeGroupedTabs()
+        writeSession(now: true)
+    }
+
+    func closePickedTabs() {
+        let picked = pickedTabs
+        guard picked.count > 1 else { return }
+        let showing = visibleTabIDs
+        clearTabSelection()
+        closingTogether { _ in
+            for tab in picked where !showing.contains(tab.id) { close(tab) }
+            for tab in picked where showing.contains(tab.id) { close(tab) }
+        }
+    }
+
     func copySelectedTabLinks() {
         let links = selectedTabLinks
         guard !links.isEmpty else { return }
@@ -5011,7 +5048,7 @@ final class Browser: NSObject, ObservableObject {
             // wherever it had been taken since.
             let home = Browser.home(of: entry, at: saved)
             let url = prefs.pinsGoHome ? home ?? saved : saved
-            let tab = Tab(configuration: Web.configuration(space: space))
+            let tab = Tab(restoredSpace: space)
             prepare(tab)
             tab.restore(url: url, title: url == saved ? entry.title : url.host ?? "", name: entry.name)
             // Never later than now: a clock set wrong once would keep the tab forever.
