@@ -6,32 +6,11 @@ import SwiftUI
 // while all you do is read. Folded, the page takes the whole window. The tabs
 // are one push against its edge away: the column slides out over the
 // page, the same column with the same rows, and goes again once the pointer
-// leaves it. A short grace before it goes, so a hand that overshoots on the
-// way back in doesn't lose it.
+// leaves it. The sidebar reacts on the pointer event. A small spatial margin
+// keeps it open if the hand overshoots the edge.
 //
-// The traffic lights go with it. They live in the column's corner, and left
-// alone over a page they sit on top of whatever the page put in its own
-// corner — a logo, a menu button. They come back with the column when it
-// slides out, which is also where the window is dragged from.
-//
-// Folding lasts the session. A browser opening with no tabs anywhere on
-// screen, for a reason set days ago, reads as a broken one.
-//
-// Unless that is the reason: Settings can keep the column folded for good,
-// Arc's way, and then the fold is where it rests, at launch and after every
-// change of layout. ⌘S still brings it out to stay, and puts it away again.
-// Folded like that, the edge is met far more often by a hand on its way
-// somewhere else — the Dock, the window beside — than by one reaching for
-// the tabs, so the column waits for the pointer to settle there a moment
-// before it comes. Folded by hand with ⌘S, it comes at once, as it always did.
-//
-// The edge isn't only where the pointer stops. A hand flung at it, with the
-// window away from the screen's own edge, sails past it off the window, and
-// was never seen at the edge at all. Just past the edge counts as the edge,
-// if the pointer got there from the window, not from beyond, and once it
-// rests there a moment: a pointer only crossing to a display on that side
-// goes on through. And while the column is out, a pointer just past the
-// edge is still on it.
+// Folding lasts the session unless Settings keeps the sidebar folded at
+// launch. ⌘S still brings the column out to stay.
 //
 // While a tab's address is being typed into its row, the column stays out:
 // the pointer drifting off it is no reason to take the field away.
@@ -50,7 +29,12 @@ extension Browser {
 
     /// The folded column out over the page, or back in.
     func peek(_ out: Bool) {
-        withAnimation(Motion.folding(out: out)) { peeking = out }
+        if prefs.sidebar {
+            // Core Animation moves the sidebar and the window buttons.
+            peeking = out
+        } else {
+            withAnimation(Motion.folding(out: out)) { peeking = out }
+        }
     }
 }
 
@@ -62,20 +46,21 @@ struct Fold: View {
     @ObservedObject var prefs: Preferences
     @Environment(\.moonSidebarGlass) private var sidebarGlass
 
-    /// The column going back in, a moment after the pointer left it.
+    /// The horizontal strip going back in after the pointer leaves it.
     @State private var leaving: DispatchWorkItem?
-    /// The column coming out, once the pointer has settled on the edge.
+    /// The horizontal strip coming out after the pointer settles at the top.
     @State private var arriving: DispatchWorkItem?
     /// The pointer is over the column.
     @State private var inside = false
     @State private var pointer = Pointer()
 
     /// How near the edge the pointer has to be.
-    private static let edge: CGFloat = 6
+    private static let sideEdge: CGFloat = 12
+    private static let topEdge: CGFloat = 6
     /// How far past the window's edge, on the column's side, the pointer
     /// still counts as on it.
     private static let overshoot: CGFloat = 48
-    /// A short grace absorbs pointer overshoot without restarting the reveal.
+    /// Short grace for a pointer headed to the menu bar above the strip.
     private static let grace: TimeInterval = 0.09
     /// How far down from the top, in full screen, the edge leaves the
     /// window's buttons alone: the menu bar and the title bar macOS brings
@@ -83,9 +68,7 @@ struct Fold: View {
     static let fullScreenCorner: CGFloat = 60
     /// The band along the top that is the title bar over the page.
     private static let top: CGFloat = 8
-    /// How long the pointer rests on the edge before a column folded for
-    /// good comes out. Long enough to cross the edge, short enough not to be
-    /// waited for.
+    /// The strip waits briefly so a trip to the menu bar won't flash it.
     private static let dwell: TimeInterval = 0.016
 
     var body: some View {
@@ -283,7 +266,9 @@ struct Fold: View {
             && point.y >= 0 && point.y < size.height
         let overshot = beside && pointer.crossing
             && NSScreen.screens.contains { $0.visibleFrame.contains(screen) }
-        pointer.crossing = inWindow || overshot
+        // A global move can be within our frame while another window covers it.
+        // Only a move received by this window starts an overshoot reveal.
+        pointer.crossing = overshot || (inWindow && pointer.eventWindowNumber == window.windowNumber)
         if browser.peeking {
             pass()
             // Only this window counts, not another app's window over it. One
@@ -291,7 +276,8 @@ struct Fold: View {
             // column, counts as the column.
             let top = pointer.eventWindowNumber ?? NSWindow.windowNumber(at: screen, belowWindowWithWindowNumber: 0)
             let onWindow = top == window.windowNumber
-            let onOwnPanel = !onWindow && NSApp.windows.contains { $0.windowNumber == top }
+            let onOwnPanel = !onWindow && NSApp.window(withWindowNumber: top) != nil
+                && !Browsers.all.contains { $0.window?.windowNumber == top }
             let reach = prefs.sidebar ? prefs.columnWidth : Metrics.strip
             // An extension's popup hangs from its button in the column: the
             // column stays out while it is up, or the popup is left hanging
@@ -300,7 +286,7 @@ struct Fold: View {
             let over = onOwnPanel || popup || holding || overshot || (onWindow && inWindow && distance < reach)
             if over != inside { inside = over }
             peek(over)
-        } else if inWindow, distance < Fold.edge,
+        } else if inWindow, distance < (prefs.sidebar ? Fold.sideEdge : Fold.topEdge),
                   // In full screen, not from the corner where macOS brings
                   // the window's buttons down with the menu bar: the column
                   // came out over them there, on the way to the red one (#241).
@@ -309,23 +295,18 @@ struct Fold: View {
             // edge: another app's window over it doesn't bring the column out.
             guard (pointer.eventWindowNumber ?? NSWindow.windowNumber(at: screen, belowWindowWithWindowNumber: 0)) == window.windowNumber
             else { return pass() }
-            if arriving == nil { arrive() }
+            if prefs.sidebar { peek(true) }
+            else if arriving == nil { arrive() }
         } else if overshot {
-            // Off the window, so whatever is under the pointer isn't it. The
-            // wait starts again with every move: the column comes once the
-            // pointer stops, not while it is on its way somewhere else.
-            arrive(resting: true)
+            // A quick pass can skip the edge band between mouse events.
+            peek(true)
         } else {
             pass()
         }
     }
 
-    /// The pointer on the edge: out at once, or after the dwell when the
-    /// column is folded for good, and always for the strip, whose edge is
-    /// the way to the menu bar, and for the pointer just past the edge.
-    private func arrive(resting: Bool = false) {
-        guard resting || !prefs.sidebar || prefs.sideHides else { return peek(true) }
-        pass()
+    /// The dwell applies only to the strip at the top edge.
+    private func arrive() {
         let coming = DispatchWorkItem {
             arriving = nil
             peek(true)
@@ -341,9 +322,14 @@ struct Fold: View {
         self.arriving = nil
     }
 
-    /// Out at once; in only once the pointer has stayed away for the grace,
-    /// counted from when it left rather than from its latest move.
+    /// The sidebar responds immediately. The top strip keeps its grace
+    /// period for pointer movement around the menu bar.
     private func peek(_ out: Bool) {
+        if prefs.sidebar {
+            guard browser.peeking != out, out || (browser.editingTab == nil && !holding) else { return }
+            browser.peek(out)
+            return
+        }
         if out {
             if let leaving {
                 leaving.cancel()
@@ -444,7 +430,7 @@ struct Fold: View {
         let animation = CABasicAnimation(keyPath: path)
         animation.fromValue = from
         animation.toValue = to
-        animation.duration = Motion.foldDuration(out: !off)
+        animation.duration = up ? Motion.foldDuration(out: !off) : Motion.sidebarSlideDuration(out: !off)
         animation.timingFunction = CAMediaTimingFunction(controlPoints: c.0, c.1, c.2, c.3)
         animation.fillMode = .forwards
         animation.isRemovedOnCompletion = false

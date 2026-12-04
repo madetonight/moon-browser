@@ -75,14 +75,18 @@ final class SlidingSidebarView: NSView {
         layer?.removeAnimation(forKey: "sidebarSlide")
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        host.frame = target
-        host.layoutSubtreeIfNeeded()
+        if host.frame.size == target.size {
+            host.setFrameOrigin(target.origin)
+        } else {
+            host.frame = target
+            host.layoutSubtreeIfNeeded()
+        }
         CATransaction.commit()
         guard animated, window != nil, let layer, let from else { return }
         let slide = CABasicAnimation(keyPath: "position")
         slide.fromValue = NSValue(point: from)
         slide.toValue = NSValue(point: layer.position)
-        slide.duration = Motion.foldDuration(out: shown)
+        slide.duration = Motion.sidebarSlideDuration(out: shown)
         let c = Motion.foldCurve
         slide.timingFunction = CAMediaTimingFunction(controlPoints: c.0, c.1, c.2, c.3)
         layer.add(slide, forKey: "sidebarSlide")

@@ -28,10 +28,11 @@ final class SidebarPresentationTests: XCTestCase {
             surface.update(content: AnyView(Color.gray), shown: true, width: 240, onRight: right, reduced: false)
             XCTAssertTrue(surface.host === originalHost)
             XCTAssertEqual(surface.host.frame.minX, right ? 660 : 0)
-            XCTAssertNotNil(surface.host.layer?.animation(forKey: "sidebarSlide"))
+            XCTAssertEqual(surface.host.layer?.animation(forKey: "sidebarSlide")?.duration, 0.10)
             XCTAssertNil(surface.hitTest(NSPoint(x: 450, y: 100)), "The overlay must not intercept the webpage")
             surface.update(content: AnyView(Color.gray), shown: false, width: 240, onRight: right, reduced: false)
             XCTAssertEqual(surface.host.frame.minX, right ? 900 : -240)
+            XCTAssertEqual(surface.host.layer?.animation(forKey: "sidebarSlide")?.duration, 0.08)
             surface.update(content: AnyView(Color.gray), shown: true, width: 240, onRight: right, reduced: true)
             XCTAssertNil(surface.host.layer?.animation(forKey: "sidebarSlide"))
             XCTAssertEqual(surface.host.frame.minX, right ? 660 : 0)
@@ -48,6 +49,7 @@ final class SidebarPresentationTests: XCTestCase {
             XCTAssertNil(surface.host.layer?.animation(forKey: "sidebarSlide"))
         }
     }
+
     private var windows: [NSWindow] = []
     override class func setUp() {
         setenv("MOON_PROBE", "sidebar-presentation-\(getpid())", 1)

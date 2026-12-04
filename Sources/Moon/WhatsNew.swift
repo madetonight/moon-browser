@@ -140,11 +140,11 @@ enum WhatsNew {
 
     /// Only the current release is shown. Release preparation verifies its version.
     static let notes: [Notes] = [
-        Notes(version: "0.4.33", date: "3 December 2026",
-              headline: "A more transparent Liquid Glass sidebar",
+        Notes(version: "0.4.34", date: "3 December 2026",
+              headline: "A quicker sidebar",
               new: [],
-              better: ["Clear Liquid Glass lets the desktop or webpage show through the sidebar while softening details behind the tabs."],
-              fixed: [])
+              better: ["A wider edge target catches quick pointer passes, and the sidebar uses a shorter slide."],
+              fixed: ["The auto-hidden sidebar starts opening and closing on the pointer event."])
     ]
 }
 

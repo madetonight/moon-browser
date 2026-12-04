@@ -1,22 +1,22 @@
 {
   "repository": "madetonight/moon-browser",
-  "tag": "v0.4.33-beta",
-  "build": "2026120302",
-  "title": "Moon 0.4.33 beta",
+  "tag": "v0.4.34-beta",
+  "build": "2026120303",
+  "title": "Moon 0.4.34 beta",
   "keep_latest_only": true,
   "assets": [
     {
-      "name": "Moon-0.4.33-arm64.dmg",
-      "blob": "b3f12f48636ff3364e1f48192418a6d88b516ae5",
-      "size": 5483809,
-      "sha256": "aaab9fa16168e24fd6598e4b638850e838e6d6a4fb6cbb6060234319e5a8f9ae"
+      "name": "Moon-0.4.34-arm64.dmg",
+      "blob": "953f53257206807707d23b095ed6ba2c2a079101",
+      "size": 5485427,
+      "sha256": "1d245d33504bd1ba2acd4ecc9ee64f3632de9db3ae542466416878bf7b96fbe0"
     }
   ],
   "feed": {
     "name": "appcast.xml",
-    "blob": "32bec82b266dea4ef6e1edcd55e08bab28ecd717",
-    "size": 1922,
-    "sha256": "5c426ace428349c2316d912c1399612118e6c61ed64382b1e9aa07df538d7254"
+    "blob": "1e17c1fd5684db6e9117ec8fb813b908c2451ffc",
+    "size": 1916,
+    "sha256": "b740ca6e3baf324ff1e20b165c3297725d4290a4d4079916c1658d38884fbd3e"
   },
-  "notes": "- Sidebar Liquid Glass uses the native Clear material. A docked sidebar shows blurred desktop colors, and an auto-hidden sidebar shows the page beneath it when revealed.\n- A lighter neutral veil and higher-contrast labels keep tabs readable in Light and Dark mode.\n\nThis Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization."
+  "notes": "- The auto-hidden sidebar starts opening as soon as the pointer reaches either edge and starts closing as soon as the pointer leaves it.\n- A wider edge target catches quick pointer passes, and the sidebar and window controls move together on a shorter slide.\n\nThis Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization."
 }
