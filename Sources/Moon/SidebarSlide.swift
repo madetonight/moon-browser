@@ -86,7 +86,7 @@ final class SlidingSidebarView: NSView {
         let slide = CABasicAnimation(keyPath: "position")
         slide.fromValue = NSValue(point: from)
         slide.toValue = NSValue(point: layer.position)
-        slide.duration = Motion.sidebarSlideDuration(out: shown)
+        slide.duration = Motion.sidebarSlideDuration
         let c = Motion.foldCurve
         slide.timingFunction = CAMediaTimingFunction(controlPoints: c.0, c.1, c.2, c.3)
         layer.add(slide, forKey: "sidebarSlide")

@@ -309,7 +309,7 @@ enum Motion {
     /// The sidebar and native window buttons use the identical curve.
     static let foldCurve: (Swift.Float, Swift.Float, Swift.Float, Swift.Float) = (0.2, 0.85, 0.25, 1)
     static func foldDuration(out: Bool) -> Double { out ? 0.14 : 0.12 }
-    static func sidebarSlideDuration(out: Bool) -> Double { out ? 0.10 : 0.08 }
+    static let sidebarSlideDuration: Double = 0.110
 
     static func folding(out: Bool) -> Animation? {
         let c = foldCurve

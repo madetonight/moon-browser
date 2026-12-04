@@ -430,7 +430,7 @@ struct Fold: View {
         let animation = CABasicAnimation(keyPath: path)
         animation.fromValue = from
         animation.toValue = to
-        animation.duration = up ? Motion.foldDuration(out: !off) : Motion.sidebarSlideDuration(out: !off)
+        animation.duration = up ? Motion.foldDuration(out: !off) : Motion.sidebarSlideDuration
         animation.timingFunction = CAMediaTimingFunction(controlPoints: c.0, c.1, c.2, c.3)
         animation.fillMode = .forwards
         animation.isRemovedOnCompletion = false
