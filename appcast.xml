@@ -4,24 +4,25 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Moon</title>
         <item>
-            <title>0.4.36</title>
-            <pubDate>Sat, 05 Dec 2026 23:15:44 -0500</pubDate>
-            <link>https://github.com/madetonight/moon-browser/releases/tag/v0.4.36-beta</link>
-            <sparkle:version>2026120501</sparkle:version>
-            <sparkle:shortVersionString>0.4.36</sparkle:shortVersionString>
+            <title>0.4.37</title>
+            <pubDate>Sun, 06 Dec 2026 08:33:55 -0500</pubDate>
+            <link>https://github.com/madetonight/moon-browser/releases/tag/v0.4.37-beta</link>
+            <sparkle:version>2026120601</sparkle:version>
+            <sparkle:shortVersionString>0.4.37</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"><![CDATA[# Moon 0.4.36 beta
+            <description sparkle:format="markdown"><![CDATA[# Moon 0.4.37 beta
 
-- Ask AI streams Gemini replies on Moon’s home screen. Ask follow-up questions in the same conversation.
-- If Gemini needs setup, Moon points you to Settings → AI to add your API key.
+- New tabs open to a night sky with stars that follow the pointer. Reduce Motion keeps the sky still.
+- Suggested websites appear as icons. Hover over an icon to see the site’s name.
+- Removed Ask AI, page summaries, and built-in AI providers.
 
 This Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization.
 ]]></description>
-            <enclosure url="https://github.com/madetonight/moon-browser/releases/download/v0.4.36-beta/Moon-0.4.36-arm64.dmg" length="5486580" type="application/octet-stream" sparkle:edSignature="E5jXVQWSzWH9euUXcM50I5HJx+2QpZx9pXo2nzxi3VtDZ72zoDaDfmOA9yTYakawU3Hm5l1ad1zX1r0FJ54EBw=="></enclosure>
+            <enclosure url="https://github.com/madetonight/moon-browser/releases/download/v0.4.37-beta/Moon-0.4.37-arm64.dmg" length="5314962" type="application/octet-stream" sparkle:edSignature="++8Whk+RWwdCOvQplzGxvfiwMkqEctMIFeloqge7lPS6bIv+BsfzBuLJeAxj6LiFC+jZ5RVTaZL/neb1OapJCg=="></enclosure>
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: r592gIIeQgJzCdJcIzaBf5zF5HX7976fI647/+p11yY/cvlNwkK3LabGV90bB1xU0p+cKDgF8Hi18wFD+accCw==
-length: 1701
+edSignature: fcS+V6gYrhoFC75TJZqL/mlqrLFNdCKvUUjR7IEwt5XTGUKhs2RgfM0VH6LkMYMSMQnPID/7dwtD4Ki+kIb3DQ==
+length: 1759
 -->
