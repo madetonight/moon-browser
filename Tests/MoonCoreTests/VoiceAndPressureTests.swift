@@ -6,7 +6,7 @@ struct VoiceAndPressureTests {
     @Test func englishAndSpanishCommandsNeedNoModeSelection() throws {
         #expect(NebulaRequest.resolve("Hola Nebula, puedes abrir YouTube.") == .command(.open(try #require(URL(string: "https://www.youtube.com")))))
         #expect(NebulaRequest.resolve("abre ejemplo punto com") == .command(.open(try #require(URL(string: "https://ejemplo.com")))))
-        #expect(NebulaRequest.resolve("resume esta página") == .command(.summarize))
+        #expect(NebulaRequest.resolve("resume esta página") == .googleSearch("resume esta página"))
         #expect(NebulaRequest.resolve("cambia al espacio Trabajo") == .command(.switchSpace("Trabajo")))
         #expect(NebulaRequest.resolve("cierra todas las pestañas de YouTube") == .command(.closeMatching("youtube")))
         #expect(NebulaRequest.resolve("busca en Google conciertos en Madrid") == .command(.search("conciertos en Madrid")))
@@ -17,7 +17,7 @@ struct VoiceAndPressureTests {
         for words in ["Hello, see you tomorrow", "Hola, nos vemos mañana", "escribe hola", "type hello"] {
             #expect(NebulaIntent.shouldDictate(words))
         }
-        for words in ["open YouTube", "abre YouTube", "nueva pestaña", "puedes abrir YouTube", "resume esta página", "busca hoteles"] {
+        for words in ["open YouTube", "abre YouTube", "nueva pestaña", "puedes abrir YouTube", "traduce esta página", "busca hoteles"] {
             #expect(!NebulaIntent.shouldDictate(words))
         }
         #expect(NebulaIntent.dictationText("escribe Hola mundo.") == "Hola mundo")

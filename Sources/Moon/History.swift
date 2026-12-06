@@ -601,7 +601,6 @@ final class History: ObservableObject {
         ("discord.com", "Discord"), ("x.com", "X"), ("linkedin.com", "LinkedIn"),
         ("instagram.com", "Instagram"), ("reddit.com", "Reddit"),
         ("news.ycombinator.com", "Hacker News"), ("stackoverflow.com", "Stack Overflow"),
-        ("claude.ai", "Claude"), ("chatgpt.com", "ChatGPT"),
         ("dribbble.com", "Dribbble"), ("behance.net", "Behance"),
         ("awwwards.com", "Awwwards"), ("mobbin.com", "Mobbin"),
         ("siteinspire.com", "SiteInspire"), ("are.na", "Are.na"),

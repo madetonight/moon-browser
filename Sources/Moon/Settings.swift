@@ -35,7 +35,7 @@ struct SettingsPanel: View {
     @MainActor static var arcBefore: Preferences.ArcSetup?
 
     enum Page: String, CaseIterable, Identifiable {
-        case general, appearance, tabs, browsing, spaces, profiles, passwords, privacy, ai, extensions, keyboard, about
+        case general, appearance, tabs, browsing, spaces, profiles, passwords, privacy, extensions, keyboard, about
         var id: String { rawValue }
         var title: String {
             switch self {
@@ -47,7 +47,6 @@ struct SettingsPanel: View {
             case .profiles: return "Profiles"
             case .passwords: return "Passwords"
             case .privacy: return "Privacy"
-            case .ai: return "AI"
             case .extensions: return "Extensions"
             case .keyboard: return "Keyboard & Mouse"
             case .about: return "About"
@@ -63,7 +62,6 @@ struct SettingsPanel: View {
             case .profiles: return "person.crop.circle"
             case .passwords: return "key"
             case .privacy: return "hand.raised"
-            case .ai: return "sparkles"
             case .extensions: return "puzzlepiece.extension"
             case .keyboard: return "keyboard"
             case .about: return "info.circle"
@@ -74,7 +72,7 @@ struct SettingsPanel: View {
         /// is Keyboard & Mouse.
         static func named(_ name: String) -> Page? {
             switch name.lowercased() {
-            case "downloads": return .general
+            case "downloads", "ai": return .general
             case "shortcuts", "mouse": return .keyboard
             default: return Page(rawValue: name.lowercased())
             }
@@ -82,7 +80,7 @@ struct SettingsPanel: View {
         /// The rail's three blocks: the browser, your data and tools, About.
         static var blocks: [[Page]] {
             [[.general, .appearance, .tabs, .browsing, .spaces],
-             [.profiles, .passwords, .privacy] + (AI.shipped ? [.ai] : []) + [.extensions, .keyboard],
+             [.profiles, .passwords, .privacy, .extensions, .keyboard],
              [.about]]
         }
     }
@@ -158,7 +156,7 @@ struct SettingsPanel: View {
     }
 
     private func follow(_ asked: String?) {
-        guard let asked, let wanted = Page.named(asked), wanted != .ai || AI.shipped, wanted != page else { return }
+        guard let asked, let wanted = Page.named(asked), wanted != page else { return }
         page = wanted
     }
 
@@ -365,8 +363,6 @@ struct SettingsPanel: View {
             }
         case .extensions:
             ExtensionsPage(browser: browser)
-        case .ai:
-            if AI.shipped { AISettings(browser: browser, prefs: prefs) }
         default:
             groups(of: page)
         }

@@ -1,22 +1,22 @@
 {
   "repository": "madetonight/moon-browser",
-  "tag": "v0.4.36-beta",
-  "build": "2026120501",
-  "title": "Moon 0.4.36 beta",
+  "tag": "v0.4.37-beta",
+  "build": "2026120601",
+  "title": "Moon 0.4.37 beta",
   "keep_latest_only": true,
   "assets": [
     {
-      "name": "Moon-0.4.36-arm64.dmg",
-      "blob": "fa77c632a3e22f1507944b1fc74f4dac1be34ae5",
-      "size": 5486580,
-      "sha256": "5a222bb470f9bbd604ed4167426d1174d8b77f2feb1bc7b2f2a949652dd2fa50"
+      "name": "Moon-0.4.37-arm64.dmg",
+      "blob": "97f17041ae5706afe6af40beeab759d43acec76a",
+      "size": 5314962,
+      "sha256": "0aea3dc44ef7b6d97f7c942ff06b7e8afa1d75b58c9a2bb1545b72af510d4741"
     }
   ],
   "feed": {
     "name": "appcast.xml",
-    "blob": "2a4103366ed224bc29c1fa53e0dfc6d0bf4237f1",
-    "size": 1845,
-    "sha256": "b711f7333c963d4a9c80ea7ed5a30e47f7896a61a70f5b5951dfee8581a66ffb"
+    "blob": "72c4e4b7c71cf0b164af1bc0e9b88f44d2e164fd",
+    "size": 1903,
+    "sha256": "3f8035907088aa4a7a2cb2ab595096c7e7a402aa409e93fc9db4ad42f472fa92"
   },
-  "notes": "- Ask AI streams Gemini replies on Moon’s home screen. Ask follow-up questions in the same conversation.\n- If Gemini needs setup, Moon points you to Settings → AI to add your API key.\n\nThis Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization."
+  "notes": "- New tabs open to a night sky with stars that follow the pointer. Reduce Motion keeps the sky still.\n- Suggested websites appear as icons. Hover over an icon to see the site’s name.\n- Removed Ask AI, page summaries, and built-in AI providers.\n\nThis Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization."
 }

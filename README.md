@@ -1,7 +1,7 @@
 # Moon Browser
 
 A native WebKit browser for macOS 26 and later, with a minimal interface, a
-personal welcome page, optional Liquid Glass and local Ollama AI.
+reactive night-sky home screen and optional Liquid Glass.
 
 Moon includes sidebar, icon rail and horizontal tabs; groups,
 pins, spaces and profiles; multiple windows and splits; native settings and data
@@ -35,12 +35,10 @@ stores. The test runner never uses the normal library.
 
 ## Moon differences
 
-- Moon's new-tab welcome, bookmarks and shortcuts remain; the address field
-  floats over a page with ⌘L. No permanent address toolbar.
+- Moon’s new-tab sky responds to the pointer and shows sites as icons. The
+  address field floats over a page with ⌘L.
 - Appearance → Liquid Glass adds an optional translucent frame, off by default
   and following Reduce Transparency. Source light, dark and system modes remain.
-- AI is off until enabled. Only Ollama on this Mac is available; no cloud
-  provider is selectable or allowed to make requests.
 - Existing Moon `Library.json` is preserved. Compatible tabs, windows, spaces,
   pins, bookmarks and history migrate once into the new files when absent.
   Older credential and extension records are retained for explicit conversion.

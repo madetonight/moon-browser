@@ -348,7 +348,6 @@ final class Nebula: ObservableObject {
         case .search(let query):
             if let url = NebulaRequest.googleURL(for: query) { browser.open(url, foreground: true, from: browser.active) }
         case .open(let url): browser.open(url, foreground: true, from: browser.active)
-        case .summarize: browser.summarizePage()
         case .tidy:
             let count = browser.tidyNebulaTabs()
             browser.announce(count > 1 ? "Arranged \(count) tabs by website" : "Tabs are already tidy")

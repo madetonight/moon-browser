@@ -27,7 +27,7 @@ final class NebulaCommandTests: XCTestCase {
         XCTAssertEqual(NebulaCommand.parse("Close all my YouTube tabs."), .closeMatching("youtube"))
         XCTAssertEqual(NebulaCommand.parse("close all of my gmail tabs"), .closeMatching("gmail"))
         XCTAssertEqual(NebulaCommand.parse("Switch to space Work"), .switchSpace("work"))
-        XCTAssertEqual(NebulaCommand.parse("summarize this page"), .summarize)
+        XCTAssertNil(NebulaCommand.parse("summarize this page"))
         XCTAssertEqual(NebulaCommand.parse("tidy my tabs"), .tidy)
         XCTAssertNil(NebulaCommand.parse("close all tabs"))
         XCTAssertNil(NebulaCommand.parse("close all my tabs"))

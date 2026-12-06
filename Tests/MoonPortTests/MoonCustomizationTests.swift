@@ -33,78 +33,21 @@ final class MoonCustomizationTests: XCTestCase {
         XCTAssertFalse(Web.userAgentName.contains("Chrome"))
     }
 
-    func testOnlyGeminiIsOfferedAndRemoteKeysStayOnGoogle() {
-        XCTAssertEqual(AIProvider.allCases, [.gemini])
-        XCTAssertTrue(AIClient.allowed(AIProvider.gemini.base.appendingPathComponent("chat/completions"), for: .gemini))
-        for text in ["http://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-                     "https://example.com/v1/chat/completions",
-                     "https://user:secret@generativelanguage.googleapis.com/v1beta/openai/chat/completions"] {
-            XCTAssertFalse(AIClient.allowed(URL(string: text)!, for: .gemini))
-        }
-        XCTAssertFalse(AIClient.allowed(URL(string: "https://api.openai.com/v1/chat/completions")!, for: .openAI))
-    }
-
-    func testChatGPTQuestionPreservesUnicodeAndQueryCharacters() throws {
-        let question = "¿Qué es C++? & #WebKit"
-        let url = try XCTUnwrap(SiteSearch.chatGPT.url(for: " \(question) "))
-        let components = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false))
-        XCTAssertEqual(components.scheme, "https")
-        XCTAssertEqual(components.host, "chatgpt.com")
-        XCTAssertEqual(components.queryItems, [URLQueryItem(name: "q", value: question)])
-        XCTAssertNil(components.fragment)
-        XCTAssertNil(SiteSearch.chatGPT.url(for: " \n "))
-    }
-
-    func testNewTabAssistantKeepsPageConsentSeparateAndStopsOnTabChange() throws {
-        setenv("MOON_PROBE", "new-tab-assistant-\(getpid())", 1)
-        guard Store.settings !== UserDefaults.standard else {
-            return XCTFail("The assistant test requires an isolated profile.")
-        }
-        let browser = Browser(record: WindowRecord())
-        let settings = Store.settings
-        let generalConsent = "ai.told.general.gemini"
-        let pageConsent = "ai.told.gemini"
-        let saved = (browser.prefs.ai, browser.prefs.aiProvider,
-                     settings.object(forKey: generalConsent), settings.object(forKey: pageConsent))
-        let savedKey = AIKeys.key(for: .gemini)
-        defer {
-            browser.closeAll()
-            (browser.prefs.ai, browser.prefs.aiProvider) = (saved.0, saved.1)
-            settings.set(saved.2, forKey: generalConsent)
-            settings.set(saved.3, forKey: pageConsent)
-            if let savedKey { _ = AIKeys.save(savedKey, for: .gemini) }
-            else { AIKeys.forget(.gemini) }
-        }
-        browser.prefs.ai = true
-        browser.prefs.aiProvider = .gemini
-        settings.removeObject(forKey: generalConsent)
-        settings.set(true, forKey: pageConsent)
-        _ = AIKeys.save("synthetic-gemini-key", for: .gemini)
-        browser.newTab()
-        let tab = try XCTUnwrap(browser.active)
-        let count = browser.tabs.count
-        browser.askAnything("  ") { _ in XCTFail("A blank prompt should not offer setup") }
-        XCTAssertNil(browser.assisting)
-
-        browser.askAnything("A question for Gemini") { XCTFail($0) }
-        let assistant = try XCTUnwrap(browser.assisting)
-        XCTAssertTrue(assistant.general)
-        XCTAssertEqual(assistant.tab, tab.id)
-        XCTAssertFalse(assistant.reading)
-        XCTAssertTrue(tab.isBlank)
-        XCTAssertEqual(browser.tabs.count, count)
-        XCTAssertNotNil(assistant.notice)
-        XCTAssertTrue(assistant.turns.isEmpty)
-        browser.newTab(fresh: true)
-        XCTAssertNil(browser.assisting)
-
-        AIKeys.forget(.gemini)
-        var setupMessage: String?
-        browser.askAnything("A question awaiting setup") { setupMessage = $0 }
-        XCTAssertEqual(setupMessage, "Add your Gemini API key to get replies in Moon.")
-        XCTAssertNil(browser.assisting)
-        XCTAssertFalse(browser.tuning)
-        XCTAssertTrue(browser.active?.isBlank == true)
+    func testHomeSitesPreferBookmarksAndUseCleanOriginsForRecentVisits() throws {
+        let saved = try XCTUnwrap(URL(string: "https://www.example.com/a-bookmark"))
+        let repeated = try XCTUnwrap(URL(string: "https://example.com/again"))
+        let recent = try XCTUnwrap(URL(string: "https://moon.example:9443/private/query?sample=1#detail"))
+        let result = MoonHomeSite.choose(
+            bookmarks: [.site("Saved website", saved), .site("Same site", repeated)],
+            recent: [.init(key: "recent", address: "", title: "Page", url: recent, last: Date(), count: 1)]
+        )
+        XCTAssertEqual(result.count, 4)
+        XCTAssertEqual(result[0].url, saved)
+        XCTAssertEqual(result[0].name, "Saved website")
+        XCTAssertEqual(result[1].url.absoluteString, "https://moon.example:9443/")
+        XCTAssertFalse(result.contains { $0.url == repeated })
+        XCTAssertEqual(SettingsPanel.Page.named("ai"), .general)
+        XCTAssertFalse(SettingsPanel.Page.allCases.contains { $0.rawValue == "ai" })
     }
 
     func testRetiredCodexPageCannotBeOpened() {

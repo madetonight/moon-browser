@@ -33,16 +33,8 @@ enum SidePanelContent: Equatable {
     case site(url: URL, space: UUID)
 }
 
-/// The sites offered in View › Side Panel, as they are typed: a short list,
-/// plus whatever page you are on.
+/// Websites that can go in the side panel.
 enum PanelSites {
-    static let offered: [(name: String, url: URL)] = [
-        ("Claude", URL(string: "https://claude.ai/new")!),
-        ("ChatGPT", URL(string: "https://chatgpt.com/")!),
-        ("Gemini", URL(string: "https://gemini.google.com/app")!),
-        ("Perplexity", URL(string: "https://www.perplexity.ai/")!),
-    ]
-
     /// Only the web: never a file, a script or an extension's page.
     static func allowed(_ url: URL?) -> Bool {
         guard let scheme = url?.scheme?.lowercased() else { return false }
@@ -129,13 +121,14 @@ extension Browser {
         return true
     }
 
-    /// View › Side Panel › Show Side Panel: the site last there, or Claude,
+    /// View › Side Panel › Show Side Panel: the last user-opened site or the current page,
     /// and closing whatever is there.
     func toggleSitePanel() {
         guard prefs.sitesInPanel else { return }
         if sidePanelShown { return closeSidePanel() }
         let last = URL(string: prefs.panelSite).flatMap { PanelSites.allowed($0) ? $0 : nil }
-        showSiteInPanel(last ?? PanelSites.offered[0].url)
+        if let last { showSiteInPanel(last) }
+        else if let tab = active { openInSidePanel(tab) }
     }
 
     /// The store this window's tabs use in `space`: that space's, inside the

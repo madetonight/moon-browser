@@ -192,38 +192,13 @@ struct MoonWelcomeHeading: View {
     }
 }
 
-struct MoonWelcomeBookmarks: View {
-    @ObservedObject var browser: Browser
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if browser.active?.shy == true {
-                Text("This tab won’t appear in your history or saved session.")
-                    .font(.system(size: 12)).foregroundStyle(Palette.muted)
-            } else {
-                ForEach(Array(browser.bookmarks.roots.filter { !$0.isFolder }.prefix(4))) { bookmark in
-                    if let url = bookmark.address {
-                        Button { browser.visit(url) } label: {
-                            HStack(spacing: 12) {
-                                Image(systemName: "bookmark").font(.system(size: 12)).foregroundStyle(Palette.muted)
-                                Text(bookmark.label).font(.system(size: 13)).lineLimit(1)
-                                Spacer()
-                                Image(systemName: "arrow.up.right").font(.system(size: 10)).foregroundStyle(Palette.muted)
-                            }.frame(height: 24).contentShape(Rectangle())
-                        }.buttonStyle(.plain).foregroundStyle(Palette.ink)
-                    }
-                }
-            }
-        }.frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
 struct MoonWelcomeShortcuts: View {
     var body: some View {
         HStack(spacing: 22) {
             Text("New tab  ⌘T")
             Text("Switch tabs  ⌃Tab")
             Text("Address  ⌘L")
-        }.font(.system(size: 11)).foregroundStyle(Palette.muted).allowsHitTesting(false)
+        }.font(.system(size: 11)).allowsHitTesting(false)
     }
 }
 

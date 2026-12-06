@@ -6,7 +6,7 @@ public enum NebulaCommand: Equatable, Sendable {
     case bookmarks, downloads, translate, orbit, bookmark, mute, zoomIn, zoomOut, resetZoom
     case scroll(up: Bool)
     case search(String), open(URL), switchTab(String), switchSpace(String), closeMatching(String)
-    case summarize, tidy
+    case tidy
 
     public static func parse(_ transcript: String) -> Self? {
         let text = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -25,7 +25,6 @@ public enum NebulaCommand: Equatable, Sendable {
             "guarda esta pagina": .bookmark, "silencia esta pestana": .mute,
             "aumenta el zoom": .zoomIn, "reduce el zoom": .zoomOut, "restablece el zoom": .resetZoom,
             "baja": .scroll(up: false), "sube": .scroll(up: true),
-            "resume esta pagina": .summarize, "resume esto": .summarize,
             "organiza mis pestanas": .tidy, "ordena mis pestanas": .tidy
         ]
         if let action = spanish[normalized] { return action }
@@ -69,8 +68,6 @@ public enum NebulaCommand: Equatable, Sendable {
             "bookmark this page": .bookmark, "mute this tab": .mute,
             "zoom in": .zoomIn, "zoom out": .zoomOut, "reset zoom": .resetZoom,
             "scroll down": .scroll(up: false), "scroll up": .scroll(up: true),
-            "summarize this page": .summarize, "summarize this": .summarize,
-            "summarize page": .summarize, "summarise this page": .summarize,
             "tidy my tabs": .tidy, "tidy tabs": .tidy, "organize my tabs": .tidy,
             "organise my tabs": .tidy
         ]

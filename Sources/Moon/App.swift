@@ -193,10 +193,6 @@ struct MoonApp: App {
                         Button(browser.sidePanelShown ? "Close Side Panel" : "Show Side Panel") { browser.toggleSitePanel() }
                             .shortcut("view.sitePanel")
                         Divider()
-                        ForEach(PanelSites.offered, id: \.name) { site in
-                            Button(site.name) { browser.showSiteInPanel(site.url) }
-                        }
-                        Divider()
                         Button("This Page") { if let tab = browser.active { browser.openInSidePanel(tab) } }
                             .disabled(!(browser.active?.isWeb ?? false) || (browser.active?.shy ?? true))
                     }
@@ -215,16 +211,6 @@ struct MoonApp: App {
                         set: { _ in browser.pauseDusk() }
                     ))
                     .shortcut("view.duskPause")
-                }
-                // The AI add-on's, only once it is on (Settings › AI).
-                if browser.prefs.ai {
-                    Divider()
-                    Button("Summarize Page") { browser.summarizePage() }
-                        .shortcut("view.summarize")
-                        .disabled(!(browser.active?.isWeb ?? false))
-                    Button("Ask About This Page…") { browser.askAboutPage() }
-                        .shortcut("view.ask")
-                        .disabled(!(browser.active?.isWeb ?? false))
                 }
                 Divider()
                 Button("Hide Elements…") { browser.toggleHiding() }
@@ -576,15 +562,6 @@ struct ContentView: View {
                             .transition(.move(edge: .top).combined(with: .opacity))
                     }
                 }
-                .overlay(alignment: .topTrailing) {
-                    if let assistant = browser.assisting, !assistant.general, assistant.tab == tab.id {
-                        AssistantPanel(browser: browser, assistant: assistant)
-                            .padding(.top, browser.finding ? 64 : 14)
-                            .padding(.trailing, 14)
-                            .transition(.move(edge: .trailing).combined(with: .opacity))
-                    }
-                }
-                .animation(Motion.settle, value: browser.assisting?.id)
                 .overlay(alignment: .topLeading) {
                     if let asked = browser.suggesting, asked.tab == tab.id {
                         AccountList(browser: browser, asked: asked)
@@ -1475,10 +1452,6 @@ struct ContentView: View {
                 browser.dropChoice()
                 return true
             }
-            if browser.assisting != nil {
-                browser.closeAssistant()
-                return true
-            }
             if browser.veiling {
                 browser.toggleHiding()
                 return true
@@ -1574,7 +1547,6 @@ struct ContentView: View {
         }
         if event.keyCode == 48, !flags.contains(.command), !flags.contains(.option), !flags.contains(.control) {
             if browser.editingTab != nil { return true }
-            if ContentView.addressField(in: window)?.isQuestion == true { return false }
             // "red" then Tab: Reddit, in the field (SiteSearch.swift).
             if browser.fieldShowing, !flags.contains(.shift), browser.lockSiteOffer() { return true }
             if browser.fieldShowing, !browser.offers.isEmpty {
@@ -1598,7 +1570,6 @@ struct ContentView: View {
             if let command = ShortcutStore.shared.customCommand(on: combo) {
                 if command.section == .spaces, !browser.prefs.usesSpaces { return false }
                 if Command.split.contains(command.id), !browser.prefs.splitView { return false }
-                if Command.ai.contains(command.id), !browser.prefs.ai { return false }
                 if Command.dusk.contains(command.id), !browser.prefs.darkensPages { return false }
                 command.run(browser)
                 return true
@@ -1651,7 +1622,7 @@ struct ContentView: View {
         // theirs as before.
         if event.keyCode == 36 || event.keyCode == 76, browser.fieldShowing,
            browser.editingTab == nil, let window, event.window === window,
-           ContentView.addressField(in: window)?.isQuestion == false {
+           ContentView.addressField(in: window) != nil {
             browser.submit(aside: true, front: shifted)
             return true
         }

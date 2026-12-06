@@ -1,7 +1,7 @@
 import Foundation
 
 // Search a site from the address field, as in Arc (Settings › General):
-// type the start of a site's name — "red", "yout", "chat" — and the list
+// type the start of a site's name — "red", "yout", "wiki" — and the list
 // offers "Search Reddit"; Tab puts the site in the field as a small chip,
 // and what is typed after it goes to that site's search. A short list of
 // popular sites comes built in; a site you have been to that says where its
@@ -24,20 +24,14 @@ struct SearchSite: Codable, Identifiable, Equatable {
 
 @MainActor
 enum SiteSearch {
-    static let chatGPT = SearchSite(name: "ChatGPT", host: "chatgpt.com",
-                                   template: "https://chatgpt.com/?q=%s", aliases: ["gpt", "openai"])
-
     /// Checked by hand on 28 Sep 2026, each opened with a word to find: the
     /// search comes back, or the site's sign-in or consent page does and
-    /// goes on to it after (X, Claude, Google Maps).
+    /// goes on to it after (X, Google Maps).
     static var builtIn: [SearchSite] {
         [
             SearchSite(name: "Reddit", host: "reddit.com", template: "https://www.reddit.com/search/?q=%s"),
             SearchSite(name: "YouTube", host: "youtube.com", template: "https://www.youtube.com/results?search_query=%s", aliases: ["yt"]),
             SearchSite(name: "X", host: "x.com", template: "https://x.com/search?q=%s", aliases: ["twitter"]),
-            chatGPT,
-            SearchSite(name: "Claude", host: "claude.ai", template: "https://claude.ai/new?q=%s"),
-            SearchSite(name: "Perplexity", host: "perplexity.ai", template: "https://www.perplexity.ai/search?q=%s"),
             SearchSite(name: "Wikipedia", host: "wikipedia.org",
                        template: "https://\(language).wikipedia.org/w/index.php?search=%s", aliases: ["wiki"]),
             SearchSite(name: "GitHub", host: "github.com", template: "https://github.com/search?q=%s", aliases: ["gh"]),

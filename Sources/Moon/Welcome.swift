@@ -169,9 +169,6 @@ struct WelcomePanel: View {
                 guide("translate", "Website translation", "Click Translate in the sidebar, then pick a language.")
                 guide("sparkles", "Orbit", "Click Orbit in the sidebar to turn on local browsing activity.")
                 guide("waveform", "Nebula", "Hold " + shortcut("edit.nebula", or: "⌥Space") + " to speak a browser command.")
-                if AI.shipped {
-                    guide("terminal", "Browser assistant", "Click the assistant icon to choose Codex or Gemini and share tabs.")
-                }
                 Text("The sidebar also gives you Bookmarks, Downloads, and Extensions.")
                     .font(.system(size: 12)).foregroundStyle(Palette.muted)
                     .fixedSize(horizontal: false, vertical: true)

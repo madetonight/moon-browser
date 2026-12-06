@@ -116,7 +116,7 @@ private struct PaneLayers: View {
             // An empty page of a pair: the field, and the tabs already open,
             // to bring one in. Gone while something is typed, when the field's
             // own list is there.
-            if paired, tab.isBlank, browser.typed.isEmpty, browser.assisting?.general != true {
+            if paired, tab.isBlank, browser.typed.isEmpty {
                 OpenTabs(browser: browser, blank: tab)
                     .transition(.opacity)
             }
@@ -136,12 +136,6 @@ private struct PaneLayers: View {
         // longer.
         .onChange(of: tab.committed) { _, _ in browser.dropQuestions(for: tab.id) }
         .animation(Motion.quick, value: browser.paneQuestions.map(\.id))
-        .overlay(alignment: .topTrailing) {
-            if focused, let assistant = browser.assisting, !assistant.general, assistant.tab == tab.id {
-                AssistantPanel(browser: browser, assistant: assistant, width: min(380, max(0, width - 20)))
-                    .padding(10)
-            }
-        }
         .overlay {
             // Over the page the link is on, focused or not.
             if browser.prefs.showsLinks {
@@ -237,7 +231,7 @@ private struct OpenTabs: View {
                 .frame(width: min(Metrics.fieldWidth, max(0, geo.size.width - 28)), alignment: .leading)
                 .frame(maxWidth: .infinity)
                 // Below the controls that belong to the blank tab.
-                .offset(y: geo.size.height / 2 + (AI.shipped && !blank.shy && !browser.ghostWindow ? 64 : 42))
+                .offset(y: geo.size.height / 2 + 42)
             }
         }
     }

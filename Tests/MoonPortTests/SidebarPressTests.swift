@@ -97,7 +97,7 @@ final class SidebarPressTests: XCTestCase {
         XCTAssertTrue(browser.typed.isEmpty)
     }
 
-    func testHomeComposerSeparatesAIFromAddressSuggestions() async throws {
+    func testNightHomeFieldAcceptsAnAddressAndPrivateTabsUseExistingAppearance() async throws {
         let browser = makeBrowser()
         browser.newTab(fresh: true)
         let window = makeWindow(root: Omnibox(browser: browser, over: false), width: 800, height: 560)
@@ -108,53 +108,19 @@ final class SidebarPressTests: XCTestCase {
         }
         let field = try XCTUnwrap(addressField(in: XCTUnwrap(window.contentView)))
         let coordinator = try XCTUnwrap(field.delegate as? AddressField.Coordinator)
-        let editor = NSTextView()
-        let tab = #selector(NSResponder.insertTab(_:))
         XCTAssertEqual(field.placeholderAttributedString?.string, "Search or enter an address")
-        XCTAssertTrue(coordinator.control(field, textView: editor, doCommandBy: tab))
-        try await settle()
-        XCTAssertEqual(field.placeholderAttributedString?.string, "Ask anything…")
-        XCTAssertTrue(coordinator.isQuestion)
+        XCTAssertTrue(coordinator.night)
 
-        field.stringValue = "What’s new in WebKit?"
+        field.stringValue = "example.com"
         coordinator.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
-        XCTAssertTrue(browser.typed.isEmpty)
-        XCTAssertTrue(browser.offers.isEmpty)
-        XCTAssertTrue(coordinator.control(field, textView: editor, doCommandBy: tab))
-        try await settle()
-        XCTAssertFalse(coordinator.isQuestion)
-        XCTAssertTrue(field.stringValue.isEmpty)
-
-        let preferences = (browser.prefs.ai, browser.prefs.aiProvider)
-        let key = AIKeys.key(for: .gemini)
-        let consentKey = "ai.told.general.gemini"
-        let consent = Store.settings.object(forKey: consentKey)
-        defer {
-            (browser.prefs.ai, browser.prefs.aiProvider) = preferences
-            Store.settings.set(consent, forKey: consentKey)
-            if let key { _ = AIKeys.save(key, for: .gemini) }
-            else { AIKeys.forget(.gemini) }
-        }
-        browser.prefs.ai = true
-        browser.prefs.aiProvider = .gemini
-        _ = AIKeys.save("synthetic-gemini-key", for: .gemini)
-        Store.settings.removeObject(forKey: consentKey)
-        let home = browser.activeID
-        XCTAssertTrue(coordinator.control(field, textView: editor, doCommandBy: tab))
-        try await settle()
-        XCTAssertEqual(field.stringValue, "What’s new in WebKit?")
-        XCTAssertTrue(coordinator.control(field, textView: editor, doCommandBy: #selector(NSResponder.insertNewline(_:))))
-        XCTAssertEqual(browser.activeID, home)
+        XCTAssertEqual(browser.typed, "example.com")
         XCTAssertTrue(browser.active?.isBlank == true)
-        XCTAssertNotNil(browser.assisting?.notice)
 
         browser.newShyTab()
         try await settle()
         let privateField = try XCTUnwrap(addressField(in: XCTUnwrap(window.contentView)))
-        XCTAssertNil((privateField.delegate as? AddressField.Coordinator)?.switchMode)
-        browser.askAnything("test") { _ in XCTFail("A private tab should not offer setup") }
-        XCTAssertNil(browser.assisting)
-        XCTAssertTrue(browser.active?.isBlank == true)
+        XCTAssertFalse(try XCTUnwrap(privateField.delegate as? AddressField.Coordinator).night)
+        XCTAssertTrue(browser.active?.shy == true)
     }
 
     func testPressThenDragStillReordersWithoutEditing() async throws {

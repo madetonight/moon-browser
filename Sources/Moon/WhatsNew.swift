@@ -31,10 +31,7 @@ enum WhatsNew {
 
     /// Every switch worth meeting, oldest last. The card shows this
     /// version's, and the older ones still off.
-    static let toggles: [Toggle] = (AI.shipped ? [
-        Toggle(title: "AI on pages", detail: "Summarize a page or ask about it. Choose where it runs in Settings › AI.",
-               since: "0.3.2", get: { $0.ai }, set: { $0.ai = $1 }),
-    ] : []) + [
+    static let toggles: [Toggle] = [
         Toggle(title: "Your Apple passwords", detail: "Accounts from Apple's Passwords app under the sign-in field, with a code from your Mac.",
                since: "0.3.2", get: { $0.applePasswords }, set: { $0.applePasswords = $1 }),
         Toggle(title: "Ask before quitting", detail: "⌘Q asks first, so a slip doesn't close every window.",
@@ -140,11 +137,11 @@ enum WhatsNew {
 
     /// Only the current release is shown. Release preparation verifies its version.
     static let notes: [Notes] = [
-        Notes(version: "0.4.36", date: "5 December 2026",
-              headline: "Ask AI on the home screen",
-              new: [],
-              better: [],
-              fixed: ["Ask AI streams Gemini replies on the home screen and keeps follow-up questions in the same conversation."])
+        Notes(version: "0.4.37", date: "6 December 2026",
+              headline: "A night sky for new tabs",
+              new: ["Stars follow the pointer on the new home screen. Reduce Motion keeps the sky still."],
+              better: ["Suggested websites appear as icons using bookmarks and recent visits."],
+              fixed: ["Removed Ask AI, page summaries, and built-in AI providers."])
     ]
 }
 
