@@ -5829,6 +5829,7 @@ final class Browser: NSObject, ObservableObject {
     /// ⌘L. The current address comes up selected, so typing over it replaces it
     /// and Escape puts it back.
     func edit() {
+        if assisting?.general == true { closeAssistant() }
         summoning = false
         launching = false
         // Never a name and password written into the address: they would be
@@ -5871,15 +5872,6 @@ final class Browser: NSObject, ObservableObject {
         guard active?.isBlank == false else { return }
         editing = false
         typed = ""
-    }
-
-    func askChatGPT(_ prompt: String) {
-        guard let tab = active, tab.isBlank, !tab.shy, !ghostWindow, !summoning,
-              let url = SiteSearch.chatGPT.url(for: prompt) else { return }
-        tab.go(to: url)
-        siteChip = nil
-        typed = ""
-        editing = false
     }
 
     /// Return. A row picked from the list wins; otherwise what the field was

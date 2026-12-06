@@ -157,7 +157,7 @@ final class Assistant: ObservableObject, Identifiable {
         guard !turns.isEmpty else { return }
         var turn = turns[turns.count - 1]
         turn.done = true
-        turn.failed = failed
+        turn.failed = failed ?? (turn.answer.isEmpty ? "No reply came back. Try asking again." : nil)
         turns[turns.count - 1] = turn
         // Checked away from the window's thread: a long answer is a long look.
         let id = turn.id, answer = turn.answer
@@ -208,12 +208,17 @@ extension Browser {
     func summarizePage() { startAssistant(summary: true) }
     func askAboutPage() { startAssistant(summary: false) }
 
-    func askAnything() {
-        guard AI.shipped, let tab = active, tab.isBlank, !tab.shy, !ghostWindow else { return }
-        guard let (provider, model) = assistantConfiguration() else { return }
-        if let assisting, assisting.general, assisting.tab == tab.id { return }
+    func askAnything(_ prompt: String, onSetupNeeded: (String) -> Void) {
+        guard AI.shipped, let tab = active, tab.isBlank, !tab.shy, !ghostWindow, !summoning,
+              !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        else { return }
+        guard assisting?.general != true else { return }
+        guard let (provider, model) = assistantConfiguration(onSetupNeeded: onSetupNeeded) else { return }
         closeAssistant()
-        assisting = Assistant(tab: tab, provider: provider, model: model, summary: false, general: true)
+        let assistant = Assistant(tab: tab, provider: provider, model: model, summary: false, general: true)
+        assisting = assistant
+        assistant.draft = prompt
+        assistant.submit()
     }
 
     private func startAssistant(summary: Bool) {
@@ -229,7 +234,11 @@ extension Browser {
             announce("AI is unavailable in private tabs")
             return
         }
-        guard let (provider, model) = assistantConfiguration() else { return }
+        guard let (provider, model) = assistantConfiguration(onSetupNeeded: { message in
+            settingsPage = .ai
+            tuning = true
+            announce(message)
+        }) else { return }
         // Asked again on the page the panel is already about: the same
         // conversation goes on.
         if !summary, let open = assisting, !open.general, open.tab == tab.id, open.provider == provider { return }
@@ -237,30 +246,22 @@ extension Browser {
         assisting = Assistant(tab: tab, provider: provider, model: model, summary: summary)
     }
 
-    private func assistantConfiguration() -> (AIProvider, String)? {
+    private func assistantConfiguration(onSetupNeeded: (String) -> Void) -> (AIProvider, String)? {
         guard prefs.ai, let provider = prefs.aiProvider else {
-            settingsPage = .ai
-            tuning = true
-            announce(prefs.ai ? "Choose where the AI runs" : "Turn on AI in Settings › AI")
+            onSetupNeeded(prefs.ai ? "Choose a provider in AI Settings." : "Turn on AI in Settings to get replies in Moon.")
             return nil
         }
         if provider == .thisMac, AIEngine.shared.state != .ready {
-            settingsPage = .ai
-            tuning = true
-            announce("The model isn't on this Mac yet")
+            onSetupNeeded("The model isn't on this Mac yet.")
             return nil
         }
         let model = prefs.aiModel(for: provider)
         guard !model.isEmpty else {
-            settingsPage = .ai
-            tuning = true
-            announce("Choose a model for \(provider.name)")
+            onSetupNeeded("Choose a model for \(provider.name).")
             return nil
         }
         guard provider.isLocal || AIKeys.hint(for: provider) != nil else {
-            settingsPage = .ai
-            tuning = true
-            announce("No key for \(provider.name) yet")
+            onSetupNeeded("Add your \(provider.name) API key to get replies in Moon.")
             return nil
         }
         return (provider, model)

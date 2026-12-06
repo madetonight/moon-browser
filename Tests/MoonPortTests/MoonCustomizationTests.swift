@@ -82,20 +82,29 @@ final class MoonCustomizationTests: XCTestCase {
         _ = AIKeys.save("synthetic-gemini-key", for: .gemini)
         browser.newTab()
         let tab = try XCTUnwrap(browser.active)
-        browser.askAnything()
+        let count = browser.tabs.count
+        browser.askAnything("  ") { _ in XCTFail("A blank prompt should not offer setup") }
+        XCTAssertNil(browser.assisting)
+
+        browser.askAnything("A question for Gemini") { XCTFail($0) }
         let assistant = try XCTUnwrap(browser.assisting)
         XCTAssertTrue(assistant.general)
         XCTAssertEqual(assistant.tab, tab.id)
         XCTAssertFalse(assistant.reading)
-        assistant.draft = "A question for Gemini"
-        assistant.submit()
+        XCTAssertTrue(tab.isBlank)
+        XCTAssertEqual(browser.tabs.count, count)
         XCTAssertNotNil(assistant.notice)
         XCTAssertTrue(assistant.turns.isEmpty)
-        browser.show(InternalPage(.settings))
-        // Settings may take over the blank tab without changing its id.
-        // As a real tab switch, a second tab always releases the assistant.
-        browser.newTab()
+        browser.newTab(fresh: true)
         XCTAssertNil(browser.assisting)
+
+        AIKeys.forget(.gemini)
+        var setupMessage: String?
+        browser.askAnything("A question awaiting setup") { setupMessage = $0 }
+        XCTAssertEqual(setupMessage, "Add your Gemini API key to get replies in Moon.")
+        XCTAssertNil(browser.assisting)
+        XCTAssertFalse(browser.tuning)
+        XCTAssertTrue(browser.active?.isBlank == true)
     }
 
     func testRetiredCodexPageCannotBeOpened() {

@@ -140,11 +140,11 @@ enum WhatsNew {
 
     /// Only the current release is shown. Release preparation verifies its version.
     static let notes: [Notes] = [
-        Notes(version: "0.4.35", date: "3 December 2026",
-              headline: "A smoother sidebar",
+        Notes(version: "0.4.36", date: "5 December 2026",
+              headline: "Ask AI on the home screen",
               new: [],
-              better: ["The auto-hidden sidebar opens and closes in 110 milliseconds. Both animations start on the pointer event."],
-              fixed: [])
+              better: [],
+              fixed: ["Ask AI streams Gemini replies on the home screen and keeps follow-up questions in the same conversation."])
     ]
 }
 

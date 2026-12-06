@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 
-/// The address field and its suggestions, with a ChatGPT composer on new tabs.
+/// The address field and its suggestions, with a native AI composer on new tabs.
 struct Omnibox: View {
     @ObservedObject var browser: Browser
     /// Raised over a page by ⌘L, rather than standing on an empty tab.
@@ -16,6 +16,7 @@ struct Omnibox: View {
     @State private var refused = false
     @State private var question = ""
     @State private var questionFocus: Int?
+    @State private var aiSetupMessage: String?
     @Environment(\.moonWindowGlass) private var windowGlass
 
     /// Sized to a pane of a split rather than to the window.
@@ -33,21 +34,22 @@ struct Omnibox: View {
     }
 
     private var homeAssistant: Assistant? {
-        guard !over, let assistant = browser.assisting, assistant.general, assistant.tab == browser.activeID else { return nil }
+        guard !over, !browser.summoning, let assistant = browser.assisting,
+              assistant.general, assistant.tab == browser.activeID else { return nil }
         return assistant
     }
 
     private var offersHomeAI: Bool {
-        !over && !browser.summoning && browser.active?.shy == false && !browser.ghostWindow
+        AI.shipped && !over && !browser.summoning && !browser.ghostWindow
+            && browser.active?.isBlank == true && browser.active?.shy == false
     }
 
-    private var asksChatGPT: Bool {
+    private var asksAI: Bool {
         offersHomeAI && homeAssistant == nil && questionFocus == browser.focusRequest
     }
 
     private var showHomeLinks: Bool {
-        !browser.summoning && (asksChatGPT ||
-            (browser.typed.isEmpty && browser.offers.isEmpty && browser.siteOffer == nil))
+        !asksAI && !browser.summoning && browser.typed.isEmpty && browser.offers.isEmpty && browser.siteOffer == nil
     }
 
     private func content(width: CGFloat, height: CGFloat) -> some View {
@@ -69,37 +71,40 @@ struct Omnibox: View {
                         .transition(.opacity)
                 }
                 VStack(alignment: .leading, spacing: 14) {
-                    field(width: width)
-                        .frame(width: width)
-                        .overlay(alignment: .top) {
-                            if !asksChatGPT && (!browser.offers.isEmpty || browser.siteOffer != nil) {
-                                list.frame(width: width).offset(y: Self.fieldHeight + 8)
-                            }
-                        }
-                        .overlay(alignment: .top) {
-                            if !over {
-                                MoonWelcomeHeading(privateMode: browser.active?.shy == true)
-                                    .offset(y: -57)
-                            }
-                        }
-                        .zIndex(1)
-
                     if let assistant = homeAssistant {
                         AssistantPanel(browser: browser, assistant: assistant, width: width,
-                                       responseHeight: min(260, max(44, height - 245)))
+                                       responseHeight: min(340, max(44, height - 185)))
                             .transition(.opacity)
                             .onDisappear {
                                 if browser.assisting?.id == assistant.id { browser.closeAssistant() }
                             }
-                    } else if !over, offersHomeAI || !paired {
-                        homeLinks
-                            .frame(width: width, alignment: .leading)
-                            .opacity(showHomeLinks ? 1 : 0)
-                            .allowsHitTesting(showHomeLinks)
-                            .accessibilityHidden(!showHomeLinks)
+                    } else {
+                        field(width: width)
+                            .frame(width: width)
+                            .overlay(alignment: .top) {
+                                if !asksAI && (!browser.offers.isEmpty || browser.siteOffer != nil) {
+                                    list.frame(width: width).offset(y: Self.fieldHeight + 8)
+                                }
+                            }
+                            .overlay(alignment: .top) {
+                                if !over {
+                                    MoonWelcomeHeading(privateMode: browser.active?.shy == true)
+                                        .offset(y: -57)
+                                }
+                            }
+                            .zIndex(1)
+                        if asksAI, let aiSetupMessage {
+                            aiSetup(aiSetupMessage, width: width)
+                        } else if !over, !paired {
+                            MoonWelcomeBookmarks(browser: browser)
+                                .frame(width: width, alignment: .leading)
+                                .opacity(showHomeLinks ? 1 : 0)
+                                .allowsHitTesting(showHomeLinks)
+                                .accessibilityHidden(!showHomeLinks)
+                        }
                     }
                 }
-                    .padding(.top, over ? 0 : 54)
+                    .padding(.top, over || homeAssistant != nil ? 0 : 54)
                     .padding(.bottom, homeAssistant == nil ? (over ? 60 : 42) : 18)
                     .transition(.scale(scale: 0.97).combined(with: .opacity))
                     .animation(Motion.quick, value: browser.offers.isEmpty && browser.siteOffer == nil)
@@ -109,69 +114,67 @@ struct Omnibox: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private var homeLinks: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            if offersHomeAI, AI.shipped {
-                HStack {
-                    Button { browser.askAnything() } label: {
-                        Label("Gemini", systemImage: "sparkles")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(Palette.ink)
-                            .padding(.horizontal, 11)
-                            .frame(height: 28)
-                            .background(Palette.wash, in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    if asksChatGPT, !paired {
-                        Spacer()
-                        Text("Opens in ChatGPT")
-                            .font(.system(size: 12))
-                            .foregroundStyle(Palette.muted)
-                    }
-                }
-            }
-            if !paired {
-                MoonWelcomeBookmarks(browser: browser)
-                    .opacity(asksChatGPT ? 0 : 1)
-                    .allowsHitTesting(!asksChatGPT)
-                    .accessibilityHidden(asksChatGPT)
+    private func aiSetup(_ message: String, width: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(verbatim: message)
+                .font(.system(size: 12))
+                .foregroundStyle(Palette.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            Pill("Open AI Settings", filled: true) {
+                browser.show(InternalPage(.settings, SettingsPanel.Page.ai.rawValue))
             }
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .frame(width: width, alignment: .leading)
+        .background(Palette.ground, in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Palette.hairline, lineWidth: 1))
+    }
+
+    private func submitQuestion() {
+        browser.askAnything(question) { aiSetupMessage = $0 }
+        if homeAssistant != nil { resetQuestion() }
     }
 
     private func resetQuestion() {
         question = ""
         questionFocus = nil
+        aiSetupMessage = nil
     }
 
     private func field(width: CGFloat) -> some View {
-        let hasModes = offersHomeAI && homeAssistant == nil
+        let hasModes = offersHomeAI
         return HStack(spacing: 8) {
             HStack(spacing: 8) {
                 if hasModes {
-                    Image(systemName: asksChatGPT ? "sparkles" : "magnifyingglass")
+                    Image(systemName: asksAI ? "sparkles" : "magnifyingglass")
                         .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(Palette.muted)
                         .accessibilityHidden(true)
                 }
-                if !asksChatGPT, let site = browser.siteChip {
+                if !asksAI, let site = browser.siteChip {
                     SiteChip(site: site)
                         .transition(.scale(scale: 0.9, anchor: .leading).combined(with: .opacity))
                 }
                 AddressField(
                     browser: browser,
                     searchesWeb: hasModes,
-                    question: asksChatGPT ? $question : nil,
-                    switchMode: hasModes ? { questionFocus = asksChatGPT ? nil : browser.focusRequest } : nil
+                    question: asksAI ? $question : nil,
+                    switchMode: hasModes ? { questionFocus = asksAI ? nil : browser.focusRequest } : nil,
+                    submitQuestion: asksAI ? submitQuestion : nil
                 )
             }
             .frame(height: 22)
             if hasModes {
+                if asksAI {
+                    Door(icon: "arrow.up.circle.fill", help: "Send question") { submitQuestion() }
+                        .disabled(question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
                 HStack(spacing: 2) {
-                    modeButton("Search", icon: "magnifyingglass", active: !asksChatGPT, compact: width < 325) {
+                    modeButton("Search", icon: "magnifyingglass", active: !asksAI, compact: width < 325) {
                         questionFocus = nil
                     }
-                    modeButton("Ask AI", icon: "sparkles", active: asksChatGPT, compact: width < 325) {
+                    modeButton("Ask AI", icon: "sparkles", active: asksAI, compact: width < 325) {
                         questionFocus = browser.focusRequest
                     }
                 }
@@ -236,7 +239,7 @@ struct Omnibox: View {
         .buttonStyle(.plain)
         .accessibilityLabel(title)
         .accessibilityAddTraits(active ? .isSelected : [])
-        .help(title == "Ask AI" ? "Ask ChatGPT" : "Search the web or enter an address")
+        .help(title == "Ask AI" ? "Ask a question in Moon" : "Search the web or enter an address")
     }
 
     /// What it thinks you mean. Places you have been come with their titles;
@@ -503,6 +506,7 @@ struct AddressField: NSViewRepresentable {
     var searchesWeb = false
     var question: Binding<String>?
     var switchMode: (() -> Void)?
+    var submitQuestion: (() -> Void)?
 
     func makeCoordinator() -> Coordinator { Coordinator(browser: browser) }
 
@@ -529,8 +533,9 @@ struct AddressField: NSViewRepresentable {
         coordinator.browser = browser
         coordinator.question = question
         coordinator.switchMode = switchMode
+        coordinator.submitQuestion = submitQuestion
 
-        let label = coordinator.isQuestion ? "Ask ChatGPT" : searchesWeb ? "Search or enter an address" : "Enter a web address"
+        let label = coordinator.isQuestion ? "Ask anything…" : searchesWeb ? "Search or enter an address" : "Enter a web address"
         if field.placeholderAttributedString?.string != label {
             field.setAccessibilityLabel(label)
             field.placeholderAttributedString = NSAttributedString(
@@ -588,6 +593,7 @@ struct AddressField: NSViewRepresentable {
         var question: Binding<String>?
         var isQuestion: Bool { question != nil }
         var switchMode: (() -> Void)?
+        var submitQuestion: (() -> Void)?
         var answered = -1
         /// The last value pushed in from the browser side, so an update can
         /// tell a change worth applying from one it made itself.
@@ -681,9 +687,9 @@ struct AddressField: NSViewRepresentable {
                 switchMode()
                 return true
             }
-            if let question {
+            if isQuestion {
                 guard command == #selector(NSResponder.insertNewline(_:)) else { return false }
-                browser.askChatGPT(question.wrappedValue)
+                submitQuestion?()
                 return true
             }
             switch command {
