@@ -39,10 +39,11 @@ struct MoonNightSky<Content: View>: View {
 
     private func stars(near: Bool) -> some View {
         // The drawn field moves as a whole. Overscan covers the full orbit.
-        StarLayer(near: near)
+        let orbitDuration = (near ? 104.0 : 161.0) / 1.44
+        return StarLayer(near: near)
             .padding(-72)
             .modifier(MoonStarOrbit(turn: animating ? 1 : 0, near: near))
-            .animation(animating ? .linear(duration: near ? 104 : 161).repeatForever(autoreverses: false) : nil,
+            .animation(animating ? .linear(duration: orbitDuration).repeatForever(autoreverses: false) : nil,
                        value: animating)
             .opacity(near && !animating ? 0.87 : 1)
             .animation(animating && near ? .easeInOut(duration: 14).repeatForever(autoreverses: true) : nil,

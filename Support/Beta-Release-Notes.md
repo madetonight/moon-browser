@@ -1,5 +1,5 @@
-# Moon 0.4.39 beta
+# Moon 0.4.40 beta
 
-- Stars glide and glow on their own in a seamless loop. Reduce Motion keeps the sky still.
+- The stars drift faster across the home screen in a seamless loop.
 
 This Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization.
