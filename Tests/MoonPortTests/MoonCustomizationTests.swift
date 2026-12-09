@@ -33,6 +33,24 @@ final class MoonCustomizationTests: XCTestCase {
         XCTAssertFalse(Web.userAgentName.contains("Chrome"))
     }
 
+    func testStarOrbitsContinueInTheSameDirectionAcrossTheLoop() {
+        for near in [true, false] {
+            func point(at turn: CGFloat) -> CGPoint {
+                let projection = MoonStarOrbit(turn: turn, near: near).effectValue(size: .zero)
+                return CGPoint(x: projection.m31, y: projection.m32)
+            }
+
+            let start = point(at: 0), end = point(at: 1)
+            XCTAssertEqual(start.x, end.x, accuracy: 0.000001)
+            XCTAssertEqual(start.y, end.y, accuracy: 0.000001)
+
+            let before = point(at: 0.999), after = point(at: 0.001)
+            XCTAssertGreaterThan(hypot(after.x - start.x, after.y - start.y), 0.05)
+            XCTAssertEqual(end.x - before.x, after.x - start.x, accuracy: 0.002)
+            XCTAssertEqual(end.y - before.y, after.y - start.y, accuracy: 0.002)
+        }
+    }
+
     func testHomeSitesPreferBookmarksAndUseCleanOriginsForRecentVisits() throws {
         let saved = try XCTUnwrap(URL(string: "https://www.example.com/a-bookmark"))
         let repeated = try XCTUnwrap(URL(string: "https://example.com/again"))

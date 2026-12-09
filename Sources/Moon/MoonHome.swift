@@ -1,40 +1,21 @@
 import SwiftUI
 
-/// Two star layers drift independently and respond to the pointer.
+/// The star layers glide and shimmer while the home screen is present.
 struct MoonNightSky<Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.appearsActive) private var appearsActive
-    @State private var pointer = CGPoint.zero
-    @State private var drifting = false
+    @State private var animating = false
     @ViewBuilder let content: Content
-
-    private var allowsMotion: Bool { appearsActive && !reduceMotion }
 
     var body: some View {
         GeometryReader { geometry in
             ZStack {
                 sky(width: geometry.size.width)
                     .clipped()
-                    .animation(.easeOut(duration: 0.24), value: pointer)
                     .accessibilityHidden(true)
                     .allowsHitTesting(false)
                 content
             }
-            .contentShape(Rectangle())
-            .onContinuousHover { phase in
-                guard allowsMotion, case .active(let point) = phase else {
-                    if pointer != .zero { pointer = .zero }
-                    return
-                }
-                let x = min(max(point.x / max(1, geometry.size.width), 0), 1) - 0.5
-                let y = min(max(point.y / max(1, geometry.size.height), 0), 1) - 0.5
-                let next = CGPoint(x: (x * 64).rounded() / 64, y: (y * 64).rounded() / 64)
-                if pointer != next { pointer = next }
-            }
-            .onChange(of: allowsMotion, initial: true) { _, allowed in
-                drifting = allowed
-                if !allowed { pointer = .zero }
-            }
+            .onChange(of: reduceMotion, initial: true) { _, reduced in animating = !reduced }
         }
     }
 
@@ -46,27 +27,46 @@ struct MoonNightSky<Content: View>: View {
                          Color(red: 0.047, green: 0.067, blue: 0.12)],
                 startPoint: .topLeading, endPoint: .bottomTrailing)
             RadialGradient(colors: [Color(red: 0.25, green: 0.34, blue: 0.58).opacity(0.29), .clear],
-                           center: UnitPoint(x: 0.56 + pointer.x * 0.10, y: 0.27 + pointer.y * 0.10),
+                           center: UnitPoint(x: 0.56, y: 0.27),
                            startRadius: 0, endRadius: width * 0.59)
             RadialGradient(colors: [Color(red: 0.28, green: 0.20, blue: 0.44).opacity(0.22), .clear],
                            center: UnitPoint(x: 0.16, y: 0.91), startRadius: 0,
                            endRadius: width * 0.55)
-            stars(near: false).offset(x: pointer.x * 9, y: pointer.y * 8)
-            stars(near: true).offset(x: pointer.x * 22, y: pointer.y * 18)
+            stars(near: false)
+            stars(near: true)
         }
     }
 
     private func stars(near: Bool) -> some View {
-        // Move the drawn layer as a whole. Overscan keeps stars at the edges
-        // while separate horizontal and vertical timings soften the turns.
+        // The drawn field moves as a whole. Overscan covers the full orbit.
         StarLayer(near: near)
-            .padding(-44)
-            .offset(x: drifting ? (near ? 28 : -19) : 0)
-            .animation(drifting ? .easeInOut(duration: near ? 27 : 43).repeatForever(autoreverses: true) : nil,
-                       value: drifting)
-            .offset(y: drifting ? (near ? -19 : 11) : 0)
-            .animation(drifting ? .easeInOut(duration: near ? 38 : 57).repeatForever(autoreverses: true) : nil,
-                       value: drifting)
+            .padding(-72)
+            .modifier(MoonStarOrbit(turn: animating ? 1 : 0, near: near))
+            .animation(animating ? .linear(duration: near ? 104 : 161).repeatForever(autoreverses: false) : nil,
+                       value: animating)
+            .opacity(near && !animating ? 0.87 : 1)
+            .animation(animating && near ? .easeInOut(duration: 14).repeatForever(autoreverses: true) : nil,
+                       value: animating)
+    }
+}
+
+/// A translation around a closed ellipse. Both position and direction
+/// repeat at the end of each revolution.
+struct MoonStarOrbit: GeometryEffect {
+    var turn: CGFloat
+    let near: Bool
+
+    var animatableData: CGFloat {
+        get { turn }
+        set { turn = newValue }
+    }
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        let origin = CGFloat.pi * (near ? 0.16 : 0.73)
+        let angle = origin + turn * .pi * (near ? 2 : -2)
+        let x = (cos(angle) - cos(origin)) * (near ? 32 : 19)
+        let y = (sin(angle) - sin(origin)) * (near ? 23 : 13)
+        return ProjectionTransform(CGAffineTransform(translationX: x, y: y))
     }
 }
 
