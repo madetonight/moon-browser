@@ -1,11 +1,14 @@
 import SwiftUI
 
-/// The sky moves with the pointer. The two star layers have fixed positions
-/// and sit still when the pointer does, so a new tab has no animation timer.
+/// Two star layers drift independently and respond to the pointer.
 struct MoonNightSky<Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.appearsActive) private var appearsActive
     @State private var pointer = CGPoint.zero
+    @State private var drifting = false
     @ViewBuilder let content: Content
+
+    private var allowsMotion: Bool { appearsActive && !reduceMotion }
 
     var body: some View {
         GeometryReader { geometry in
@@ -19,7 +22,7 @@ struct MoonNightSky<Content: View>: View {
             }
             .contentShape(Rectangle())
             .onContinuousHover { phase in
-                guard !reduceMotion, case .active(let point) = phase else {
+                guard allowsMotion, case .active(let point) = phase else {
                     if pointer != .zero { pointer = .zero }
                     return
                 }
@@ -28,7 +31,10 @@ struct MoonNightSky<Content: View>: View {
                 let next = CGPoint(x: (x * 64).rounded() / 64, y: (y * 64).rounded() / 64)
                 if pointer != next { pointer = next }
             }
-            .onChange(of: reduceMotion) { _, enabled in if enabled { pointer = .zero } }
+            .onChange(of: allowsMotion, initial: true) { _, allowed in
+                drifting = allowed
+                if !allowed { pointer = .zero }
+            }
         }
     }
 
@@ -45,9 +51,22 @@ struct MoonNightSky<Content: View>: View {
             RadialGradient(colors: [Color(red: 0.28, green: 0.20, blue: 0.44).opacity(0.22), .clear],
                            center: UnitPoint(x: 0.16, y: 0.91), startRadius: 0,
                            endRadius: width * 0.55)
-            StarLayer(near: false).offset(x: pointer.x * 9, y: pointer.y * 8)
-            StarLayer(near: true).offset(x: pointer.x * 22, y: pointer.y * 18)
+            stars(near: false).offset(x: pointer.x * 9, y: pointer.y * 8)
+            stars(near: true).offset(x: pointer.x * 22, y: pointer.y * 18)
         }
+    }
+
+    private func stars(near: Bool) -> some View {
+        // Move the drawn layer as a whole. Overscan keeps stars at the edges
+        // while separate horizontal and vertical timings soften the turns.
+        StarLayer(near: near)
+            .padding(-44)
+            .offset(x: drifting ? (near ? 28 : -19) : 0)
+            .animation(drifting ? .easeInOut(duration: near ? 27 : 43).repeatForever(autoreverses: true) : nil,
+                       value: drifting)
+            .offset(y: drifting ? (near ? -19 : 11) : 0)
+            .animation(drifting ? .easeInOut(duration: near ? 38 : 57).repeatForever(autoreverses: true) : nil,
+                       value: drifting)
     }
 }
 
@@ -168,11 +187,14 @@ struct MoonHomeSites: View {
     let visit: (URL) -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
-            ForEach(MoonHomeSite.choose(bookmarks: bookmarks.roots, recent: history.recent())) { site in
-                MoonHomeSiteButton(site: site) { visit(site.url) }
+        GlassEffectContainer(spacing: 8) {
+            HStack(spacing: 12) {
+                ForEach(MoonHomeSite.choose(bookmarks: bookmarks.roots, recent: history.recent())) { site in
+                    MoonHomeSiteButton(site: site) { visit(site.url) }
+                }
             }
         }
+        .environment(\.colorScheme, .dark)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Suggested websites")
     }
@@ -180,22 +202,30 @@ struct MoonHomeSites: View {
 
 private struct MoonHomeSiteButton: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
     @State private var hovering = false
     let site: MoonHomeSite
     let visit: () -> Void
 
     var body: some View {
         Button(action: visit) {
-            icon
+            let shape = RoundedRectangle(cornerRadius: 16)
+            let face = icon
                 .frame(width: 24, height: 24)
-                .frame(width: 47, height: 47)
-                .background(.white.opacity(hovering ? 0.14 : 0.066), in: RoundedRectangle(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.white.opacity(hovering ? 0.28 : 0.12)))
-                .contentShape(RoundedRectangle(cornerRadius: 12))
+                .frame(width: 48, height: 48)
+                .contentShape(shape)
+            if reduceTransparency {
+                face.background(hovering ? Color(red: 0.23, green: 0.29, blue: 0.41)
+                                         : Color(red: 0.15, green: 0.19, blue: 0.29), in: shape)
+            } else {
+                let glass: Glass = contrast == .increased ? .regular : .clear
+                face.glassEffect(glass.tint(Color(red: 0.30, green: 0.40, blue: 0.63).opacity(0.16)).interactive(), in: shape)
+            }
         }
         .buttonStyle(.plain)
         .foregroundStyle(.white.opacity(0.85))
-        .offset(y: hovering && !reduceMotion ? -2 : 0)
+        .offset(y: hovering && !reduceMotion ? -1 : 0)
         .onHover { hovering = $0 }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: hovering)
         .accessibilityLabel(Text(verbatim: site.name))

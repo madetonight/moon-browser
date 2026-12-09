@@ -137,11 +137,11 @@ enum WhatsNew {
 
     /// Only the current release is shown. Release preparation verifies its version.
     static let notes: [Notes] = [
-        Notes(version: "0.4.37", date: "6 December 2026",
-              headline: "A night sky for new tabs",
-              new: ["Stars follow the pointer on the new home screen. Reduce Motion keeps the sky still."],
-              better: ["Suggested websites appear as icons using bookmarks and recent visits."],
-              fixed: ["Removed Ask AI, page summaries, and built-in AI providers."])
+        Notes(version: "0.4.38", date: "8 December 2026",
+              headline: "A quieter night sky",
+              new: ["Stars drift slowly across the home screen and respond to the pointer. Reduce Motion keeps the sky still."],
+              better: ["Suggested sites sit in softly rounded Liquid Glass tiles."],
+              fixed: [])
     ]
 }
 

@@ -1,22 +1,22 @@
 {
   "repository": "madetonight/moon-browser",
-  "tag": "v0.4.37-beta",
-  "build": "2026120601",
-  "title": "Moon 0.4.37 beta",
+  "tag": "v0.4.38-beta",
+  "build": "2026120801",
+  "title": "Moon 0.4.38 beta",
   "keep_latest_only": true,
   "assets": [
     {
-      "name": "Moon-0.4.37-arm64.dmg",
-      "blob": "97f17041ae5706afe6af40beeab759d43acec76a",
-      "size": 5314962,
-      "sha256": "0aea3dc44ef7b6d97f7c942ff06b7e8afa1d75b58c9a2bb1545b72af510d4741"
+      "name": "Moon-0.4.38-arm64.dmg",
+      "blob": "ef90f1df1235b19e75a12dde73cef1a5006d6888",
+      "size": 5318496,
+      "sha256": "f677a17a4090a1768d803fd3ded4900122e4dc5388c0db07038f089c31c01a34"
     }
   ],
   "feed": {
     "name": "appcast.xml",
-    "blob": "72c4e4b7c71cf0b164af1bc0e9b88f44d2e164fd",
-    "size": 1903,
-    "sha256": "3f8035907088aa4a7a2cb2ab595096c7e7a402aa409e93fc9db4ad42f472fa92"
+    "blob": "82ecd2333fcf14d832a80809e46418259760d399",
+    "size": 1877,
+    "sha256": "93a01d8214ba5e90e29ebb8bba77dcf65d7132cf6def424b5a6a5af45eba4171"
   },
-  "notes": "- New tabs open to a night sky with stars that follow the pointer. Reduce Motion keeps the sky still.\n- Suggested websites appear as icons. Hover over an icon to see the site’s name.\n- Removed Ask AI, page summaries, and built-in AI providers.\n\nThis Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization."
+  "notes": "- Stars drift slowly across the home screen and respond to the pointer. Reduce Motion keeps the sky still.\n- Suggested sites use softly rounded Liquid Glass tiles. Reduce Transparency gives the tiles a solid background.\n\nThis Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization."
 }
