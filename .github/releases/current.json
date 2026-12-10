@@ -1,22 +1,22 @@
 {
   "repository": "madetonight/moon-browser",
-  "tag": "v0.4.40-beta",
-  "build": "2026120803",
-  "title": "Moon 0.4.40 beta",
+  "tag": "v0.4.41-beta",
+  "build": "2026121001",
+  "title": "Moon 0.4.41 beta",
   "keep_latest_only": true,
   "assets": [
     {
-      "name": "Moon-0.4.40-arm64.dmg",
-      "blob": "6f32261708cf16a0efcd3ee2f7d1bc3b8cb33c67",
-      "size": 5317333,
-      "sha256": "6dc29e14dc4726fe5816e8c6c6b71668a63293f3eab646adb30944f5414f58b4"
+      "name": "Moon-0.4.41-arm64.dmg",
+      "blob": "c3f4a8a9256419ef164832207d72b49041242790",
+      "size": 5326003,
+      "sha256": "c39a3125376b4b7cc442df1b2ec4b8df906765bd4d6c8222ef9d8621d6839684"
     }
   ],
   "feed": {
     "name": "appcast.xml",
-    "blob": "5ec17bf53e185b9dfee57c0d047d98bce52ffbb9",
-    "size": 1725,
-    "sha256": "f0dbacc2ae0dfcc51b02c1ebd4462474cddc30826c326c224be5feb60a105aea"
+    "blob": "7c4f194a3126a1a3af1dcf510c5a345db8deb917",
+    "size": 1869,
+    "sha256": "ca121353202b6ea054d10b9667084a4eac7a79c08e31e0152778e0cf1c81b441"
   },
-  "notes": "- The stars drift faster across the home screen in a seamless loop.\n\nThis Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization."
+  "notes": "- The home screen has a slowly shifting blue-violet glow, brighter stars that twinkle independently, and more visible motion across two layers of stars. The animation loops seamlessly and respects Reduce Motion.\n\nThis Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization."
 }

@@ -1,53 +1,55 @@
 import SwiftUI
 
-/// The star layers glide and shimmer while the home screen is present.
+/// Keeps the animated background separate from the interactive home content.
 struct MoonNightSky<Content: View>: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var animating = false
     @ViewBuilder let content: Content
 
     var body: some View {
-        GeometryReader { geometry in
-            ZStack {
-                sky(width: geometry.size.width)
-                    .clipped()
-                    .accessibilityHidden(true)
-                    .allowsHitTesting(false)
-                content
-            }
-            .onChange(of: reduceMotion, initial: true) { _, reduced in animating = !reduced }
+        ZStack {
+            MoonSkyBackdrop()
+                .accessibilityHidden(true)
+                .allowsHitTesting(false)
+            content
         }
     }
+}
 
-    private func sky(width: CGFloat) -> some View {
+private struct MoonSkyBackdrop: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var animating = false
+
+    private let midnight = Color(red: 0.017, green: 0.026, blue: 0.070)
+
+    var body: some View {
         ZStack {
-            LinearGradient(
-                colors: [Color(red: 0.026, green: 0.039, blue: 0.078),
-                         Color(red: 0.065, green: 0.094, blue: 0.17),
-                         Color(red: 0.047, green: 0.067, blue: 0.12)],
-                startPoint: .topLeading, endPoint: .bottomTrailing)
-            RadialGradient(colors: [Color(red: 0.25, green: 0.34, blue: 0.58).opacity(0.29), .clear],
-                           center: UnitPoint(x: 0.56, y: 0.27),
-                           startRadius: 0, endRadius: width * 0.59)
-            RadialGradient(colors: [Color(red: 0.28, green: 0.20, blue: 0.44).opacity(0.22), .clear],
-                           center: UnitPoint(x: 0.16, y: 0.91), startRadius: 0,
-                           endRadius: width * 0.55)
+            midnight
+            MoonSkyClouds()
+                .padding(-38)
+                .modifier(MoonStarOrbit(turn: animating ? 1 : 0, near: false))
+                .animation(orbit(duration: 81), value: animating)
+                .opacity(animating ? 1 : 0.74)
+                .animation(animating ? .easeInOut(duration: 12).repeatForever() : nil, value: animating)
             stars(near: false)
             stars(near: true)
+            RadialGradient(colors: [midnight.opacity(0.60), .clear],
+                           center: .center, startRadius: 45, endRadius: 310)
+            LinearGradient(colors: [.clear, midnight.opacity(0.9)],
+                           startPoint: .init(x: 0.5, y: 0.64), endPoint: .bottom)
         }
+        .clipped()
+        .onChange(of: reduceMotion, initial: true) { _, reduced in animating = !reduced }
+    }
+
+    private func orbit(duration: TimeInterval) -> Animation? {
+        animating ? .linear(duration: duration).repeatForever(autoreverses: false) : nil
     }
 
     private func stars(near: Bool) -> some View {
-        // The drawn field moves as a whole. Overscan covers the full orbit.
-        let orbitDuration = (near ? 104.0 : 161.0) / 1.44
-        return StarLayer(near: near)
-            .padding(-72)
+        StarLayer(near: near, animating: animating)
+            .padding(.horizontal, -MoonStarOrbit.horizontalRadius(near: near))
+            .padding(.vertical, -MoonStarOrbit.verticalRadius(near: near))
             .modifier(MoonStarOrbit(turn: animating ? 1 : 0, near: near))
-            .animation(animating ? .linear(duration: orbitDuration).repeatForever(autoreverses: false) : nil,
-                       value: animating)
-            .opacity(near && !animating ? 0.87 : 1)
-            .animation(animating && near ? .easeInOut(duration: 14).repeatForever(autoreverses: true) : nil,
-                       value: animating)
+            .animation(orbit(duration: near ? 43 : 97), value: animating)
     }
 }
 
@@ -62,12 +64,49 @@ struct MoonStarOrbit: GeometryEffect {
         set { turn = newValue }
     }
 
+    static func horizontalRadius(near: Bool) -> CGFloat { near ? 94 : 38 }
+    static func verticalRadius(near: Bool) -> CGFloat { near ? 42 : 21 }
+
     func effectValue(size: CGSize) -> ProjectionTransform {
-        let origin = CGFloat.pi * (near ? 0.16 : 0.73)
-        let angle = origin + turn * .pi * (near ? 2 : -2)
-        let x = (cos(angle) - cos(origin)) * (near ? 32 : 19)
-        let y = (sin(angle) - sin(origin)) * (near ? 23 : 13)
+        let angle = CGFloat.pi * ((near ? 0.45 : 0.73) + turn * (near ? 2 : -2))
+        let x = cos(angle) * Self.horizontalRadius(near: near)
+        let y = sin(angle) * Self.verticalRadius(near: near)
         return ProjectionTransform(CGAffineTransform(translationX: x, y: y))
+    }
+}
+
+private struct MoonSkyClouds: View {
+    var body: some View {
+        Canvas { context, size in
+            // Overlapping soft bands keep the light irregular and leave a dark pocket for search.
+            func cloud(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat,
+                       _ angle: Double, _ color: Color, _ strength: Double) {
+                var layer = context
+                layer.translateBy(x: x * size.width, y: y * size.height)
+                layer.rotate(by: .degrees(angle))
+                layer.scaleBy(x: width * size.width, y: height * size.height)
+                layer.fill(Path(ellipseIn: CGRect(x: -1, y: -1, width: 2, height: 2)),
+                           with: .radialGradient(Gradient(stops: [
+                            .init(color: color.opacity(strength), location: 0),
+                            .init(color: color.opacity(strength * 0.34), location: 0.53),
+                            .init(color: color.opacity(0), location: 1)
+                           ]), center: .zero, startRadius: 0, endRadius: 1))
+            }
+
+            let cobalt = Color(red: 0.15, green: 0.30, blue: 0.70)
+            let iris = Color(red: 0.33, green: 0.24, blue: 0.65)
+            let ice = Color(red: 0.33, green: 0.68, blue: 0.86)
+            cloud(0.56, 0.12, 0.59, 0.29, -11, iris, 0.19)
+            cloud(0.43, 0.47, 0.76, 0.29, -24, cobalt, 0.50)
+            cloud(0.20, 0.60, 0.42, 0.19, -32, iris, 0.47)
+            cloud(0.77, 0.27, 0.42, 0.22, -24, cobalt, 0.52)
+            cloud(0.85, 0.19, 0.29, 0.095, -18, ice, 0.39)
+            cloud(0.66, 0.25, 0.29, 0.066, -29, iris, 0.44)
+            cloud(0.16, 0.62, 0.27, 0.082, -34, ice, 0.26)
+            cloud(0.24, 0.54, 0.20, 0.050, -30, cobalt, 0.53)
+            cloud(0.79, 0.23, 0.19, 0.032, -17, ice, 0.21)
+            cloud(0.91, 0.61, 0.33, 0.15, -28, iris, 0.16)
+        }
     }
 }
 
@@ -77,11 +116,15 @@ private struct StarLayer: View {
         let y: CGFloat
         let diameter: CGFloat
         let opacity: Double
+        let warm: Bool
     }
 
     let near: Bool
-    private static let distant = field(count: 118, seed: 87, near: false)
-    private static let bright = field(count: 29, seed: 521, near: true)
+    let animating: Bool
+    private static let distant = field(count: 280, seed: 87, near: false)
+    private static let bright = field(count: 58, seed: 521, near: true)
+    private static let coolWhite = Color(red: 0.76, green: 0.86, blue: 1)
+    private static let warmWhite = Color(red: 1, green: 0.88, blue: 0.80)
 
     private static func field(count: Int, seed: UInt64, near: Bool) -> [Star] {
         var state = seed
@@ -89,34 +132,69 @@ private struct StarLayer: View {
             state = state &* 2_862_933_555_777_941_757 &+ 3_037_000_493
             return Double(state >> 40) / 16_777_216
         }
-        return (0..<count).map { _ in
-            Star(x: sample(), y: sample(), diameter: 0.65 + sample() * (near ? 1.75 : 0.70),
-                 opacity: (near ? 0.33 : 0.10) + sample() * (near ? 0.41 : 0.30))
+        return (0..<count).compactMap { index in
+            let x = sample()
+            let y = sample()
+            let scatter = sample()
+            let inBand = !near && index >= 112
+            let height = inBand ? 0.76 - 0.57 * x + (y + scatter - 1) * 0.25 : y
+            let diameter = (near ? 1.05 : 0.71) + sample() * (near ? 2.15 : 1.02)
+            let opacity = (near ? 0.42 : 0.23) + sample() * (near ? 0.53 : 0.49)
+            let warm = sample() < 0.20
+            guard (0...1).contains(height) else { return nil }
+            return Star(x: x, y: height, diameter: diameter, opacity: opacity, warm: warm)
         }
     }
 
     var body: some View {
         Canvas { context, size in
-            let stars = near ? Self.bright : Self.distant
-            for star in stars {
-                let x = star.x * size.width, y = star.y * size.height
+            for star in near ? Self.bright : Self.distant {
+                let center = CGPoint(x: star.x * size.width, y: star.y * size.height)
                 let r = star.diameter / 2
-                let color = Color(red: 0.79, green: 0.86, blue: 1).opacity(star.opacity)
-                if star.diameter > 2.22 {
-                    let reach = r * 2.9
-                    let glint = Path { path in
-                        path.move(to: CGPoint(x: x, y: y - reach))
-                        path.addQuadCurve(to: CGPoint(x: x + reach, y: y), control: CGPoint(x: x + r * 0.4, y: y - r * 0.5))
-                        path.addQuadCurve(to: CGPoint(x: x, y: y + reach), control: CGPoint(x: x + r * 0.4, y: y + r * 0.5))
-                        path.addQuadCurve(to: CGPoint(x: x - reach, y: y), control: CGPoint(x: x - r * 0.4, y: y + r * 0.5))
-                        path.addQuadCurve(to: CGPoint(x: x, y: y - reach), control: CGPoint(x: x - r * 0.4, y: y - r * 0.5))
-                        path.closeSubpath()
-                    }
-                    context.fill(glint, with: .color(color.opacity(0.55)))
+                let color = star.warm ? Self.warmWhite : Self.coolWhite
+                if near && star.diameter > 1.9 {
+                    let halo = r * 5
+                    context.fill(Path(ellipseIn: CGRect(x: center.x - halo, y: center.y - halo,
+                                                        width: halo * 2, height: halo * 2)),
+                                 with: .radialGradient(Gradient(colors: [color.opacity(star.opacity * 0.60), .clear]),
+                                                       center: center, startRadius: 0, endRadius: halo))
                 }
-                context.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)),
-                             with: .color(color))
+                context.fill(Path(ellipseIn: CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)),
+                             with: .color(color.opacity(star.opacity)))
             }
+        }
+        .overlay {
+            if near {
+                GeometryReader { geometry in
+                    ForEach(Self.glints, id: \.self) { index in
+                        let star = Self.bright[index]
+                        DiamondGlint()
+                            .fill(star.warm ? Self.warmWhite : Self.coolWhite)
+                            .frame(width: star.diameter * 4.4, height: star.diameter * 5.7)
+                            .opacity(animating ? 0.83 : 0.23)
+                            .animation(animating ? .easeInOut(duration: 3.6 + Double(index % 7) * 0.8)
+                                .repeatForever().delay(Double(index % 5) * 0.7) : nil, value: animating)
+                            .position(x: star.x * geometry.size.width, y: star.y * geometry.size.height)
+                    }
+                }
+            }
+        }
+    }
+
+    private static let glints = bright.indices.sorted { bright[$0].diameter > bright[$1].diameter }.prefix(7)
+}
+
+private struct DiamondGlint: Shape {
+    func path(in rect: CGRect) -> Path {
+        let x = rect.midX, y = rect.midY
+        let inset = min(rect.width, rect.height) * 0.10
+        return Path { path in
+            path.move(to: CGPoint(x: x, y: rect.minY))
+            path.addQuadCurve(to: CGPoint(x: rect.maxX, y: y), control: CGPoint(x: x + inset, y: y - inset))
+            path.addQuadCurve(to: CGPoint(x: x, y: rect.maxY), control: CGPoint(x: x + inset, y: y + inset))
+            path.addQuadCurve(to: CGPoint(x: rect.minX, y: y), control: CGPoint(x: x - inset, y: y + inset))
+            path.addQuadCurve(to: CGPoint(x: x, y: rect.minY), control: CGPoint(x: x - inset, y: y - inset))
+            path.closeSubpath()
         }
     }
 }
