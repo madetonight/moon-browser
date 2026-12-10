@@ -137,11 +137,11 @@ enum WhatsNew {
 
     /// Only the current release is shown. Release preparation verifies its version.
     static let notes: [Notes] = [
-        Notes(version: "0.4.41", date: "10 December 2026",
-              headline: "A deeper night sky",
+        Notes(version: "0.4.42", date: "10 December 2026",
+              headline: "Stay on the tab you’re reading",
               new: [],
-              better: ["A drifting blue-violet glow and independently twinkling stars give the home screen more depth. The animation loops seamlessly and respects Reduce Motion."],
-              fixed: [])
+              better: ["Links that open a new tab keep your current tab selected by default. Change this in Settings › Tabs."],
+              fixed: ["Open Link in New Tab and its Go to It alternative consistently honor the requested tab focus."])
     ]
 }
 

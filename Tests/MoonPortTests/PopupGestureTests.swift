@@ -207,6 +207,14 @@ final class PopupGestureTests: XCTestCase {
         listeners.click({ type: 'click', isTrusted: true, detail: 0 });
         """)
         XCTAssertEqual(context.evaluateScript("JSON.stringify(sent)")?.toString(), "[\"input\",\"click\"]")
+        context.evaluateScript("""
+        listeners.mousedown({
+          type: 'mousedown', isTrusted: true, button: 0,
+          composedPath: () => [{ localName: 'a', hasAttribute: name => name === 'href' }]
+        });
+        """)
+        XCTAssertEqual(context.evaluateScript("JSON.stringify(sent[2])")?.toString(),
+                       "{\"kind\":\"input\",\"followedLink\":true}")
         XCTAssertNil(context.exception)
     }
 

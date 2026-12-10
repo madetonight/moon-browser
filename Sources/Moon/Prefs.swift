@@ -283,6 +283,9 @@ final class Preferences: ObservableObject {
     @Published var lazyTabs: Bool {
         didSet { store.set(lazyTabs, forKey: "tabs.lazy") }
     }
+    @Published var keepsCurrentTabForLinks: Bool {
+        didSet { store.set(keepsCurrentTabForLinks, forKey: "tabs.keepCurrentForLinks") }
+    }
     /// Closing the last tab that isn't a pin, with pins beside it, leaves a
     /// new tab instead of taking you to a pin (see Browser.close, #537).
     /// Off unless asked for.
@@ -717,6 +720,7 @@ final class Preferences: ObservableObject {
         tabLife = TabLife(rawValue: store.integer(forKey: "tabs.close.after")) ?? .never
         sleepPace = SleepPace.chosen
         lazyTabs = store.bool(forKey: "tabs.lazy")
+        keepsCurrentTabForLinks = store.object(forKey: "tabs.keepCurrentForLinks") as? Bool ?? true
         newTabAfterLast = store.bool(forKey: "tabs.newAfterLast")
         newTabPlace = store.string(forKey: "tabs.newPlace").flatMap(NewTabPlace.init(rawValue:)) ?? .next
         startsFresh = store.bool(forKey: Preferences.freshKey)

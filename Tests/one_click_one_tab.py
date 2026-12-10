@@ -112,16 +112,18 @@ def count_new(before, wait):
     return [t for t in tabs() if t["id"] not in ids]
 
 
-def case(t, name, path, expect, wait=2.5, behind=False, **extra):
+def case(t, name, path, expect, wait=2.5, behind=None, **extra):
     page = sv.page(path)
     before = tabs()
     tap(page, **extra)
     new = count_new(before, wait)
     t.ok(f"{name}: one new tab", [urlparse(x["url"]).path for x in new] == [f"/opened-{expect}"],
          [urlparse(x["url"]).path for x in new])
-    if behind:
-        t.ok(f"{name}: it stays behind", new and not any(x["active"] for x in new),
-             [(urlparse(x["url"]).path, x["active"]) for x in new])
+    if behind is not None:
+        selected = next((tab["id"] for tab in tabs() if tab["active"]), None)
+        expected = page if behind else next((tab["id"] for tab in new), None)
+        t.ok(f"{name}: {'stays on the opener' if behind else 'selects its new tab'}",
+             len(new) == 1 and selected == expected, selected)
     return page
 
 
@@ -129,17 +131,18 @@ def main():
     t = sv.T()
     try:
         sv.setup(); sv.launch()
-        case(t, "anchor target=_blank", "anchor", "anchor")
-        case(t, "window.open only", "wopen", "wopen")
-        case(t, "anchor + window.open, same address (Gmail)", "gmail", "gmail")
-        case(t, "anchor + window.open through a redirect", "gmail-redirect", "gmailr")
-        case(t, "href swapped to a redirect on mousedown", "gmail-rewrite", "gmailw")
-        case(t, "async POST to _blank after a click (#509)", "post", "post", wait=4)
+        case(t, "anchor target=_blank", "anchor", "anchor", behind=True)
+        case(t, "window.open from a button", "wopen", "wopen", behind=False)
+        case(t, "anchor + window.open, same address (Gmail)", "gmail", "gmail", behind=True)
+        case(t, "anchor + window.open through a redirect", "gmail-redirect", "gmailr", behind=True)
+        case(t, "href swapped to a redirect on mousedown", "gmail-rewrite", "gmailw", behind=True)
+        case(t, "async POST to _blank after a click (#509)", "post", "post", wait=4, behind=False)
         case(t, "⌘-click a plain link", "plain", "plain", behind=True, mods=["cmd"])
         case(t, "⌘-click on the Gmail pattern", "gmail", "gmail", behind=True, mods=["cmd"])
         case(t, "⌘-click, the page opening through a redirect", "gmail-redirect", "gmailr", behind=True, mods=["cmd"])
         case(t, "middle-click a plain link", "plain", "plain", behind=True, button="middle")
         case(t, "middle-click, the page opening on auxclick", "gmail-aux", "gmaila", behind=True, button="middle")
+        case(t, "⌘⇧-click on the Gmail pattern", "gmail", "gmail", behind=False, mods=["cmd", "shift"])
         # And the next click still opens its one tab.
         case(t, "a click after all that", "anchor", "anchor")
     finally:

@@ -11,17 +11,20 @@ struct PopupGesture {
     private var consumed = false
     private var input = false
     private var menu = false
+    private(set) var followedLink = false
     /// Which interaction this is, kept across clear(), and the tab the
     /// page's own window for it became (see opened(_:) and claim()).
     private var serial = 0
     private var made: (serial: Int, tab: UUID)?
 
-    mutating func record(origin: String?, kind: String, now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+    mutating func record(origin: String?, kind: String, followedLink: Bool = false,
+                         now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
         // Click and contextmenu follow mousedown (or keyboard activation). They must not
         // grant a second window after the first event already opened one,
         // even when the button was held for most of the activation window.
         if kind != "input", input, self.origin == origin, now >= time, now - time <= 5 {
             if kind == "menu" { menu = true }
+            self.followedLink = self.followedLink || followedLink
             return
         }
         self.origin = origin
@@ -31,6 +34,7 @@ struct PopupGesture {
         consumed = false
         input = kind != "click"
         menu = kind == "menu"
+        self.followedLink = followedLink
     }
 
     mutating func take(origin: String?, mainFrame: Bool = false, now: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Bool {
@@ -120,8 +124,13 @@ final class PopupGestureRelay: NSObject, WKScriptMessageHandler {
         // Enter can produce trusted clicks while held; those clicks have no
         // repeat flag. The initial keydown already supplied their one grant.
         if (e.type === 'click' && e.detail === 0 && keys.size) return;
-        window.webkit.messageHandlers.officePopupGesture.postMessage(
-          e.type === 'click' ? 'click' : e.type === 'contextmenu' ? 'menu' : 'input');
+        const kind = e.type === 'click' ? 'click' : e.type === 'contextmenu' ? 'menu' : 'input';
+        // Some links use window.open from their click handler. Keep this
+        // metadata separate from the permission to open a window.
+        const followedLink = (e.type === 'click' || e.type === 'mousedown') && e.button <= 1 &&
+          e.composedPath().some(node =>
+            (node.localName === 'a' || node.localName === 'area') && node.hasAttribute('href'));
+        window.webkit.messageHandlers.officePopupGesture.postMessage(followedLink ? { kind, followedLink } : kind);
       }
       addEventListener('mousedown', note, true);
       addEventListener('keydown', note, true);
@@ -147,10 +156,13 @@ final class PopupGestureRelay: NSObject, WKScriptMessageHandler {
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard let kind = message.body as? String, ["input", "click", "menu"].contains(kind) else { return }
+        let link = message.body as? [String: Any]
+        guard let kind = message.body as? String ?? link?["kind"] as? String,
+              ["input", "click", "menu"].contains(kind) else { return }
         MainActor.assumeIsolated {
             guard let webView = message.webView, let tab = Self.tab(for: webView) else { return }
-            tab.popupGesture.record(origin: PopupGesture.origin(message.frameInfo), kind: kind)
+            tab.popupGesture.record(origin: PopupGesture.origin(message.frameInfo), kind: kind,
+                                    followedLink: link?["followedLink"] as? Bool == true)
         }
     }
 }

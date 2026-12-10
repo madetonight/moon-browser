@@ -1,22 +1,22 @@
 {
   "repository": "madetonight/moon-browser",
-  "tag": "v0.4.41-beta",
-  "build": "2026121001",
-  "title": "Moon 0.4.41 beta",
+  "tag": "v0.4.42-beta",
+  "build": "2026121002",
+  "title": "Moon 0.4.42 beta",
   "keep_latest_only": true,
   "assets": [
     {
-      "name": "Moon-0.4.41-arm64.dmg",
-      "blob": "c3f4a8a9256419ef164832207d72b49041242790",
-      "size": 5326003,
-      "sha256": "c39a3125376b4b7cc442df1b2ec4b8df906765bd4d6c8222ef9d8621d6839684"
+      "name": "Moon-0.4.42-arm64.dmg",
+      "blob": "a112eab6a816d85106b5b91dbf9ce8902460c27d",
+      "size": 5326843,
+      "sha256": "bcbff8599db3693231a0f54578e51b0e8b731c404022c54884674cc29ff2cf58"
     }
   ],
   "feed": {
     "name": "appcast.xml",
-    "blob": "7c4f194a3126a1a3af1dcf510c5a345db8deb917",
-    "size": 1869,
-    "sha256": "ca121353202b6ea054d10b9667084a4eac7a79c08e31e0152778e0cf1c81b441"
+    "blob": "a24eb44645a8e35be5fdeb8fa83de0b98d26c6b5",
+    "size": 1860,
+    "sha256": "b914813835f65a16fb423ec6edb1938ceae9034d6886a38318feae5eb1eadc77"
   },
-  "notes": "- The home screen has a slowly shifting blue-violet glow, brighter stars that twinkle independently, and more visible motion across two layers of stars. The animation loops seamlessly and respects Reduce Motion.\n\nThis Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization."
+  "notes": "- Links that open a new tab keep your current tab selected by default. Change this in Settings → Tabs → New tabs.\n- The link menu and Command–Shift-click honor the tab you choose to open in front.\n\nThis Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization."
 }

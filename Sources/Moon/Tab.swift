@@ -2164,6 +2164,8 @@ final class PageView: WKWebView {
                 front.title = "Open Link in New Tab and Go to It"
                 front.keyEquivalentModifierMask = .option
                 front.isAlternate = true
+                front.target = self
+                front.action = #selector(openLinkInFront(_:))
                 menu.insertItem(front, at: index + 1)
             }
             openLink = (item.target, item.action)
@@ -2266,23 +2268,29 @@ final class PageView: WKWebView {
     """
     private var webSearch: (target: AnyObject?, action: Selector?) = (nil, nil)
 
-    /// WebKit's Open Link in New Window, handed on once the tab it makes is
-    /// marked to stay behind. WebKit asks for that tab a moment later, from
-    /// the page's process (Browser's createWebViewWith), so the mark lasts a
-    /// second and is used up by the first tab asked for.
+    /// WebKit asks for the menu's tab asynchronously. Either menu item can
+    /// override the default focus policy for that one request.
     private var openLink: (target: AnyObject?, action: Selector?) = (nil, nil)
-    private var behindSince: Date?
+    private var linkMenuFocus: (foreground: Bool, time: TimeInterval)?
 
     @objc private func openLinkBehind(_ item: NSMenuItem) {
-        guard let action = openLink.action else { return }
-        behindSince = Date()
-        NSApp.sendAction(action, to: openLink.target, from: item)
+        openLinkFromMenu(item, foreground: false)
     }
 
-    /// Whether the tab being made now is the menu's, to stay behind.
-    func takeBehind() -> Bool {
-        defer { behindSince = nil }
-        return behindSince.map { Date().timeIntervalSince($0) < 1 } ?? false
+    @objc private func openLinkInFront(_ item: NSMenuItem) {
+        openLinkFromMenu(item, foreground: true)
+    }
+
+    private func openLinkFromMenu(_ item: NSMenuItem, foreground: Bool) {
+        guard let action = openLink.action else { return }
+        linkMenuFocus = (foreground, ProcessInfo.processInfo.systemUptime)
+        if !NSApp.sendAction(action, to: openLink.target, from: item) { linkMenuFocus = nil }
+    }
+
+    func takeLinkMenuFocus() -> Bool? {
+        defer { linkMenuFocus = nil }
+        guard let focus = linkMenuFocus, ProcessInfo.processInfo.systemUptime - focus.time < 5 else { return nil }
+        return focus.foreground
     }
 
     /// WebKit's Copy Link, for Copy Clean Link to clean what it copies.

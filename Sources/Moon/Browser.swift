@@ -5464,7 +5464,12 @@ final class Browser: NSObject, ObservableObject {
         tab.onMiddleClick = { [weak self] tab, url in self?.openClicked(url, foreground: false, from: tab, view: tab.built) }
         tab.onCross = { [weak self] tab, url in self?.replace(tab, going: url) }
         tab.onFileLink = { [weak self] tab, url, blank in
-            if blank { self?.open(url, foreground: true, from: tab) } else { tab.go(to: url) }
+            guard let self else { return }
+            if blank {
+                open(url, foreground: !prefs.keepsCurrentTabForLinks, from: tab, mayWait: true, notifyBackgroundOpen: true)
+            } else {
+                tab.go(to: url)
+            }
         }
 
         // The caret in a sign-in box: the accounts kept for this site hang
@@ -6340,6 +6345,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
         windowFeatures: WKWindowFeatures
     ) -> WKWebView? {
         guard let opener = popupTab(for: webView) else { return nil }
+        let menuFocus = (webView as? PageView)?.takeLinkMenuFocus()
         let clicked = opener.popupGesture.take(origin: PopupGesture.origin(action.sourceFrame), mainFrame: action.sourceFrame.isMainFrame)
         if !clicked {
             // A second window for a click that already had its one: the
@@ -6354,9 +6360,6 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
             }
         }
         let from = opener.id
-        // The link menu's Open Link in New Tab, asked for in the last second.
-        // Read once: reading it takes it.
-        let behind = (webView as? PageView)?.takeBehind() == true
         let popup = windowFeatures.width != nil || windowFeatures.height != nil
             || windowFeatures.toolbarsVisibility?.boolValue == false
         // WebKit's copy of the opener's configuration still holds the
@@ -6377,7 +6380,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
         // pop-ups, takes the tab path as before. A window sized by the page,
         // "Sign in with…", is left alone, as is a modified click, and so is
         // anything that isn't a web page (about:blank, data:, blob:).
-        if clicked, !behind, !popup, prefs.pinsPeek, peekTab == nil, opener.pin != nil,
+        if clicked, menuFocus == nil, !popup, prefs.pinsPeek, peekTab == nil, opener.pin != nil,
            [.linkActivated, .other].contains(action.navigationType),
            action.modifierFlags.intersection([.shift, .command, .option, .control]).isEmpty,
            let url = action.request.url, Browser.peekable(url) {
@@ -6402,11 +6405,19 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
             Browsers.open(popup, frame: frame)
             return tab.web
         }
-        // The link menu's Open Link in New Tab: behind this tab, where a
-        // ⌘-click's goes (see open(_:foreground:)).
+        // Apply the link preference to ordinary navigations, including a
+        // window.open from an anchor's own click handler. Leave form
+        // submissions and standalone site pop-ups on their existing path.
+        let linkTab = !popup && (action.navigationType == .linkActivated
+            || (action.navigationType == .other && clicked && opener.popupGesture.followedLink))
+            && action.request.httpMethod == "GET"
+            && action.request.url.map(Browser.peekable) == true
+        let followsShortcut = linkTab && action.modifierFlags.contains(.command)
+        let foreground = menuFocus ?? (followsShortcut ? action.modifierFlags.contains(.shift)
+            : !linkTab || !prefs.keepsCurrentTabForLinks)
         let destination = tabDestination
         destination.prepare(tab)
-        if behind {
+        if !foreground {
             if prefs.usesTabGroups, !tab.shy, !tab.bench { tab.groupID = opener.groupID }
             destination.tabs.insert(tab, at: destination.placeForNew())
             destination.announce(Self.backgroundTabAnnouncement)
@@ -6429,8 +6440,11 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
     private func openClicked(_ url: URL, foreground: Bool, from source: Tab?, view: WKWebView?) {
         let opener = view.flatMap { popupTab(for: $0) }
         if let made = opener?.popupGesture.claim(),
-           let destination = Browsers.all.first(where: { $0.tabsByID[made] != nil }) {
-            if !foreground {
+           let destination = Browsers.all.first(where: { $0.tabsByID[made] != nil }),
+           let existing = destination.tabsByID[made] {
+            if foreground {
+                destination.select(existing)
+            } else {
                 if destination === self, activeID == made, let source, tabsByID[source.id] != nil {
                     activeID = source.id
                 }
