@@ -4,23 +4,23 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Moon</title>
         <item>
-            <title>0.4.40</title>
-            <pubDate>Tue, 08 Dec 2026 23:03:31 -0500</pubDate>
-            <link>https://github.com/madetonight/moon-browser/releases/tag/v0.4.40-beta</link>
-            <sparkle:version>2026120803</sparkle:version>
-            <sparkle:shortVersionString>0.4.40</sparkle:shortVersionString>
+            <title>0.4.41</title>
+            <pubDate>Thu, 10 Dec 2026 08:28:13 -0500</pubDate>
+            <link>https://github.com/madetonight/moon-browser/releases/tag/v0.4.41-beta</link>
+            <sparkle:version>2026121001</sparkle:version>
+            <sparkle:shortVersionString>0.4.41</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"><![CDATA[# Moon 0.4.40 beta
+            <description sparkle:format="markdown"><![CDATA[# Moon 0.4.41 beta
 
-- The stars drift faster across the home screen in a seamless loop.
+- The home screen has a slowly shifting blue-violet glow, brighter stars that twinkle independently, and more visible motion across two layers of stars. The animation loops seamlessly and respects Reduce Motion.
 
 This Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization.
 ]]></description>
-            <enclosure url="https://github.com/madetonight/moon-browser/releases/download/v0.4.40-beta/Moon-0.4.40-arm64.dmg" length="5317333" type="application/octet-stream" sparkle:edSignature="MyjpKKHFjzK71HJFGoqvXAQMSthG4fqSQ9zGc46qsXd9IFer9gWgF4kPVQdl68bbePgS41g2PFEDpZZku5AvDg=="></enclosure>
+            <enclosure url="https://github.com/madetonight/moon-browser/releases/download/v0.4.41-beta/Moon-0.4.41-arm64.dmg" length="5326003" type="application/octet-stream" sparkle:edSignature="jDZBfwZ7cxQXcwSYvAB1hXllmo1uvPCvXEKhXIQqS2FTujmOW3rbUMNQufKO4Uv4E1la4AHB8A79ATvlAQ4ZCQ=="></enclosure>
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: J31wvaiznnYJk1zh3ajKOq8ZwvbReagMZinMqUnQ1UW1hI1UUWknAau35aa62ZWASkw00R3qsVB8bO/GT0RsAw==
-length: 1581
+edSignature: YkWumNrlAle3V/pYYS9HpYDkmNsOJqdSTcUmc+LMgcLaYMisTHwJk4H8mNMhELPtMCAWb4/Yz04b6Qy1Zc6xBQ==
+length: 1725
 -->
