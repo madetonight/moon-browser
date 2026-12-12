@@ -4,24 +4,24 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Moon</title>
         <item>
-            <title>0.4.42</title>
-            <pubDate>Thu, 10 Dec 2026 18:34:09 -0500</pubDate>
-            <link>https://github.com/madetonight/moon-browser/releases/tag/v0.4.42-beta</link>
-            <sparkle:version>2026121002</sparkle:version>
-            <sparkle:shortVersionString>0.4.42</sparkle:shortVersionString>
+            <title>0.4.43</title>
+            <pubDate>Sat, 12 Dec 2026 13:16:32 -0500</pubDate>
+            <link>https://github.com/madetonight/moon-browser/releases/tag/v0.4.43-beta</link>
+            <sparkle:version>2026121201</sparkle:version>
+            <sparkle:shortVersionString>0.4.43</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"><![CDATA[# Moon 0.4.42 beta
+            <description sparkle:format="markdown"><![CDATA[# Moon 0.4.43 beta
 
-- Links that open a new tab keep your current tab selected by default. Change this in Settings → Tabs → New tabs.
-- The link menu and Command–Shift-click honor the tab you choose to open in front.
+- A normal click takes you directly to the page. Command-click opens the link in the background.
+- Moon now respects Command-click when a website opens the link through a script.
 
 This Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization.
 ]]></description>
-            <enclosure url="https://github.com/madetonight/moon-browser/releases/download/v0.4.42-beta/Moon-0.4.42-arm64.dmg" length="5326843" type="application/octet-stream" sparkle:edSignature="hzYBOOXJZITtodETRCFVcRnGyrxNpvsknAWGkOEJeKruJpVMhBSSKjifiSChtr8DXwMe5u1ekVxjTtLQc4v9AQ=="></enclosure>
+            <enclosure url="https://github.com/madetonight/moon-browser/releases/download/v0.4.43-beta/Moon-0.4.43-arm64.dmg" length="5326667" type="application/octet-stream" sparkle:edSignature="+uANhEz9ndRw4TrJM0WWdd+N9xH4M6tStZobnxHvji7CrJopTHhYAmjRwtmNa87O/X5s9Grk/jkWJ7m/HZ8kAg=="></enclosure>
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: w+aXkEhRpcgrVOzv7O+c6W5ILU0FSWXkbfhLGDWBam7VnGcexVrUVggZljcuNQ1e4mqhIntHwjGx6qE4JGnTBQ==
-length: 1716
+edSignature: VACRcxw6QKoPQ4Inp32sQCCTOblk5NEiiGzCH9sab6+4B0UYHew6HwCloubKWI0o8f0Nd10XDIWa8BUlXP0OCg==
+length: 1692
 -->
