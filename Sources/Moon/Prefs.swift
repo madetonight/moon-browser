@@ -720,7 +720,7 @@ final class Preferences: ObservableObject {
         tabLife = TabLife(rawValue: store.integer(forKey: "tabs.close.after")) ?? .never
         sleepPace = SleepPace.chosen
         lazyTabs = store.bool(forKey: "tabs.lazy")
-        keepsCurrentTabForLinks = store.object(forKey: "tabs.keepCurrentForLinks") as? Bool ?? true
+        keepsCurrentTabForLinks = store.bool(forKey: "tabs.keepCurrentForLinks")
         newTabAfterLast = store.bool(forKey: "tabs.newAfterLast")
         newTabPlace = store.string(forKey: "tabs.newPlace").flatMap(NewTabPlace.init(rawValue:)) ?? .next
         startsFresh = store.bool(forKey: Preferences.freshKey)

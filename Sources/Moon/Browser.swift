@@ -6380,7 +6380,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
         // pop-ups, takes the tab path as before. A window sized by the page,
         // "Sign in with…", is left alone, as is a modified click, and so is
         // anything that isn't a web page (about:blank, data:, blob:).
-        if clicked, menuFocus == nil, !popup, prefs.pinsPeek, peekTab == nil, opener.pin != nil,
+        if clicked, menuFocus == nil, opener.popupGesture.linkForeground == nil, !popup, prefs.pinsPeek, peekTab == nil, opener.pin != nil,
            [.linkActivated, .other].contains(action.navigationType),
            action.modifierFlags.intersection([.shift, .command, .option, .control]).isEmpty,
            let url = action.request.url, Browser.peekable(url) {
@@ -6412,9 +6412,18 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
             || (action.navigationType == .other && clicked && opener.popupGesture.followedLink))
             && action.request.httpMethod == "GET"
             && action.request.url.map(Browser.peekable) == true
-        let followsShortcut = linkTab && action.modifierFlags.contains(.command)
-        let foreground = menuFocus ?? (followsShortcut ? action.modifierFlags.contains(.shift)
-            : !linkTab || !prefs.keepsCurrentTabForLinks)
+        let foreground: Bool
+        if let menuFocus {
+            foreground = menuFocus
+        } else if !linkTab {
+            foreground = true
+        } else if action.modifierFlags.contains(.command) {
+            foreground = action.modifierFlags.contains(.shift)
+        } else if clicked, let explicit = opener.popupGesture.linkForeground {
+            foreground = explicit
+        } else {
+            foreground = !prefs.keepsCurrentTabForLinks
+        }
         let destination = tabDestination
         destination.prepare(tab)
         if !foreground {

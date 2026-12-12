@@ -12,12 +12,13 @@ struct PopupGesture {
     private var input = false
     private var menu = false
     private(set) var followedLink = false
+    private(set) var linkForeground: Bool?
     /// Which interaction this is, kept across clear(), and the tab the
     /// page's own window for it became (see opened(_:) and claim()).
     private var serial = 0
     private var made: (serial: Int, tab: UUID)?
 
-    mutating func record(origin: String?, kind: String, followedLink: Bool = false,
+    mutating func record(origin: String?, kind: String, followedLink: Bool = false, linkForeground: Bool? = nil,
                          now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
         // Click and contextmenu follow mousedown (or keyboard activation). They must not
         // grant a second window after the first event already opened one,
@@ -25,6 +26,7 @@ struct PopupGesture {
         if kind != "input", input, self.origin == origin, now >= time, now - time <= 5 {
             if kind == "menu" { menu = true }
             self.followedLink = self.followedLink || followedLink
+            if followedLink { self.linkForeground = linkForeground }
             return
         }
         self.origin = origin
@@ -35,6 +37,7 @@ struct PopupGesture {
         input = kind != "click"
         menu = kind == "menu"
         self.followedLink = followedLink
+        self.linkForeground = linkForeground
     }
 
     mutating func take(origin: String?, mainFrame: Bool = false, now: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Bool {
@@ -130,7 +133,11 @@ final class PopupGestureRelay: NSObject, WKScriptMessageHandler {
         const followedLink = (e.type === 'click' || e.type === 'mousedown') && e.button <= 1 &&
           e.composedPath().some(node =>
             (node.localName === 'a' || node.localName === 'area') && node.hasAttribute('href'));
-        window.webkit.messageHandlers.officePopupGesture.postMessage(followedLink ? { kind, followedLink } : kind);
+        // Scripted window.open can lose WebKit's modifier flags.
+        const linkForeground = e.button === 1 ? false : e.metaKey ? !!e.shiftKey : undefined;
+        window.webkit.messageHandlers.officePopupGesture.postMessage(
+          followedLink && linkForeground !== undefined ? { kind, followedLink, linkForeground } :
+          followedLink ? { kind, followedLink } : kind);
       }
       addEventListener('mousedown', note, true);
       addEventListener('keydown', note, true);
@@ -162,7 +169,8 @@ final class PopupGestureRelay: NSObject, WKScriptMessageHandler {
         MainActor.assumeIsolated {
             guard let webView = message.webView, let tab = Self.tab(for: webView) else { return }
             tab.popupGesture.record(origin: PopupGesture.origin(message.frameInfo), kind: kind,
-                                    followedLink: link?["followedLink"] as? Bool == true)
+                                    followedLink: link?["followedLink"] as? Bool == true,
+                                    linkForeground: link?["linkForeground"] as? Bool)
         }
     }
 }

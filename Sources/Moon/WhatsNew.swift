@@ -137,11 +137,11 @@ enum WhatsNew {
 
     /// Only the current release is shown. Release preparation verifies its version.
     static let notes: [Notes] = [
-        Notes(version: "0.4.42", date: "10 December 2026",
-              headline: "Stay on the tab you’re reading",
+        Notes(version: "0.4.43", date: "12 December 2026",
+              headline: "Links open where you expect",
               new: [],
-              better: ["Links that open a new tab keep your current tab selected by default. Change this in Settings › Tabs."],
-              fixed: ["Open Link in New Tab and its Go to It alternative consistently honor the requested tab focus."])
+              better: ["A normal click takes you directly to the page. Command-click opens it in the background."],
+              fixed: ["Links that open through a website script now respect Command-click."])
     ]
 }
 

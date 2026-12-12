@@ -45,6 +45,9 @@ class H(BaseHTTPRequestHandler):
             body = f'''<a id="go" target="_blank" href="/opened-gmail" {LINK}>link</a><script>
             document.querySelector('#go').addEventListener('click', e => window.open(e.currentTarget.href, '_blank'));
             </script>'''
+        elif page == "/script":
+            body = f'''<a id="go" href="/opened-script" {LINK}
+                onclick="event.preventDefault(); window.open(this.href)">link</a>'''
         elif page == "/gmail-aux":
             # The middle button fires auxclick, not click: a page opening
             # from there too.
@@ -131,11 +134,18 @@ def main():
     t = sv.T()
     try:
         sv.setup(); sv.launch()
-        case(t, "anchor target=_blank", "anchor", "anchor", behind=True)
+        page = sv.page("plain")
+        before = tabs()
+        tap(page)
+        new = count_new(before, 1)
+        t.ok("plain click navigates in place", not new and any(
+            tab["active"] and tab["id"] == page and urlparse(tab["url"]).path == "/opened-plain"
+            for tab in tabs()))
+        case(t, "anchor target=_blank", "anchor", "anchor", behind=False)
         case(t, "window.open from a button", "wopen", "wopen", behind=False)
-        case(t, "anchor + window.open, same address (Gmail)", "gmail", "gmail", behind=True)
-        case(t, "anchor + window.open through a redirect", "gmail-redirect", "gmailr", behind=True)
-        case(t, "href swapped to a redirect on mousedown", "gmail-rewrite", "gmailw", behind=True)
+        case(t, "anchor + window.open, same address (Gmail)", "gmail", "gmail", behind=False)
+        case(t, "anchor + window.open through a redirect", "gmail-redirect", "gmailr", behind=False)
+        case(t, "href swapped to a redirect on mousedown", "gmail-rewrite", "gmailw", behind=False)
         case(t, "async POST to _blank after a click (#509)", "post", "post", wait=4, behind=False)
         case(t, "⌘-click a plain link", "plain", "plain", behind=True, mods=["cmd"])
         case(t, "⌘-click on the Gmail pattern", "gmail", "gmail", behind=True, mods=["cmd"])
@@ -143,8 +153,11 @@ def main():
         case(t, "middle-click a plain link", "plain", "plain", behind=True, button="middle")
         case(t, "middle-click, the page opening on auxclick", "gmail-aux", "gmaila", behind=True, button="middle")
         case(t, "⌘⇧-click on the Gmail pattern", "gmail", "gmail", behind=False, mods=["cmd", "shift"])
+        case(t, "⌘-click target=_blank", "anchor", "anchor", behind=True, mods=["cmd"])
+        case(t, "⌘-click script-only link", "script", "script", behind=True, mods=["cmd"])
+        case(t, "ordinary script-only link", "script", "script", behind=False)
         # And the next click still opens its one tab.
-        case(t, "a click after all that", "anchor", "anchor")
+        case(t, "a click after all that", "anchor", "anchor", behind=False)
     finally:
         t.done(); sv.finish()
     return 1 if t.failed else 0

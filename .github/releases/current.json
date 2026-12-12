@@ -1,22 +1,22 @@
 {
   "repository": "madetonight/moon-browser",
-  "tag": "v0.4.42-beta",
-  "build": "2026121002",
-  "title": "Moon 0.4.42 beta",
+  "tag": "v0.4.43-beta",
+  "build": "2026121201",
+  "title": "Moon 0.4.43 beta",
   "keep_latest_only": true,
   "assets": [
     {
-      "name": "Moon-0.4.42-arm64.dmg",
-      "blob": "a112eab6a816d85106b5b91dbf9ce8902460c27d",
-      "size": 5326843,
-      "sha256": "bcbff8599db3693231a0f54578e51b0e8b731c404022c54884674cc29ff2cf58"
+      "name": "Moon-0.4.43-arm64.dmg",
+      "blob": "492b7012d9b07c70e96b96e12081225ac3be30e6",
+      "size": 5326667,
+      "sha256": "001cce582d5b8f1e25e1c38e4b1cc70f49548c914f23c16fda4560ecbe6d6ab3"
     }
   ],
   "feed": {
     "name": "appcast.xml",
-    "blob": "a24eb44645a8e35be5fdeb8fa83de0b98d26c6b5",
-    "size": 1860,
-    "sha256": "b914813835f65a16fb423ec6edb1938ceae9034d6886a38318feae5eb1eadc77"
+    "blob": "1f7679fea8cff798aeb818519beebf8e8f9c8359",
+    "size": 1836,
+    "sha256": "903e58793f7a8cfce22671446a9e11318b223f61b2538ca0d6ac26aa8b8f2106"
   },
-  "notes": "- Links that open a new tab keep your current tab selected by default. Change this in Settings → Tabs → New tabs.\n- The link menu and Command–Shift-click honor the tab you choose to open in front.\n\nThis Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization."
+  "notes": "- A normal click takes you directly to the page. Command-click opens the link in the background.\n- Moon now respects Command-click when a website opens the link through a script.\n\nThis Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization."
 }

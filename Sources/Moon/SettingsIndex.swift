@@ -218,7 +218,7 @@ enum SettingsIndex {
               title: "Leave a new tab when the last tab closes", detail: "Otherwise you land on a pinned tab",
               keys: ["tabs.newAfterLast"], words: ["last tab"]),
         .init(id: "tabs.keepCurrentForLinks", group: "newtabs", icon: "rectangle.on.rectangle",
-              title: "Keep the current tab when links open a new tab", detail: "New link tabs open in the background",
+              title: "Open new tabs from ordinary link clicks in the background", detail: "Off by default. ⌘-click always opens links in the background.",
               more: "Command–Shift-click a link to go straight to its new tab.",
               keys: ["tabs.keepCurrentForLinks"], words: ["focus", "switch", "foreground", "background"]),
         .init(id: "tabs.lazy", group: "newtabs", icon: "hourglass",
