@@ -618,7 +618,7 @@ final class Tab: ObservableObject, Identifiable {
     var imageFrame: WKFrameInfo? { images.frame }
     var searchName: (() -> String?)?
     var onSearch: ((Tab, String) -> Void)?
-    /// "Add to Search" was pressed on the Chrome Web Store page this tab shows.
+    /// "Add to Moon" was pressed on the Chrome Web Store page this tab shows.
     var onStoreAdd: ((Tab) -> Void)?
     /// The middle button was let go over a link. The browser opens it in a
     /// tab of its own beside this one, without leaving the page you are on.
@@ -631,10 +631,6 @@ final class Tab: ObservableObject, Identifiable {
     /// WebKit keeps each kind of view to its own pages, so the tab has to be
     /// swapped for one built for the address (see Browser.replace).
     var onCross: ((Tab, URL) -> Void)?
-    /// The extension whose store page has its own "Add to Search" button in
-    /// place — so the bar at the bottom of the window doesn't offer it twice.
-    @Published var storePlaced: String?
-
     private let relay = ScrollRelay()
     private let veils_ = VeilRelay()
     var moonDirtyFrames = Set<String>()

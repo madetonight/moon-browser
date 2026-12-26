@@ -203,6 +203,11 @@ struct ExtensionsPage: View {
             if item.source != nil || !item.fromStore {
                 Button("Reload") { extensions.reload(item.id) }
             }
+            if item.fromStore {
+                Button(extensions.updatesRequiringReview.contains(item.id) ? "Review Update…" : "Check for Update") {
+                    Task { await extensions.update(item, reviewPermissions: true) }
+                }
+            }
             if let context {
                 Divider()
                 if (context.webExtension.manifest["incognito"] as? String) == "not_allowed" {
@@ -228,6 +233,9 @@ struct ExtensionsPage: View {
 
         private func detail(_ context: WKWebExtensionContext?) -> String {
             var parts = ["Version \(item.version)", item.fromStore ? "Chrome Web Store" : folder]
+            if extensions.updatesRequiringReview.contains(item.id) {
+                parts.append("Update needs permission review")
+            }
             if item.enabled, context == nil {
                 if let problem = extensions.errors[item.id]?.last { parts.append(problem) }
                 else { parts.append(extensions.started ? "Couldn't start" : "Starting…") }
@@ -241,65 +249,6 @@ struct ExtensionsPage: View {
             }
             return parts.joined(separator: " · ")
         }
-    }
-}
-
-/// On an extension's page in the Chrome Web Store, the offer to add it —
-/// where the store's own button only says "Switch to Chrome".
-struct StoreOffer: View {
-    @ObservedObject var browser: Browser
-
-    var body: some View {
-        if #available(macOS 15.4, *), let tab = browser.active {
-            Watch(tab: tab, extensions: .shared)
-        }
-    }
-
-    @available(macOS 15.4, *)
-    private struct Watch: View {
-        @ObservedObject var tab: Tab
-        @ObservedObject var extensions: Extensions
-
-        var body: some View {
-            // Only where the page's own "Add to Moon" isn't in place — a
-            // store that has changed its markup still gets a way in.
-            if let url = tab.address, let id = Crx.storeID(of: url),
-               tab.storePlaced != id, !extensions.installed.contains(where: { $0.id == id }) {
-                HStack(spacing: 12) {
-                    Image(systemName: "puzzlepiece.extension")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(Palette.muted)
-                    Text(extensions.busy == id ? "Adding…" : "Add this extension to Moon")
-                        .font(.system(size: 12.5))
-                        .foregroundStyle(Palette.ink)
-                    if extensions.busy == id {
-                        Ring(size: 10)
-                    } else {
-                        Button("Add") { extensions.install(from: id) }
-                            .buttonStyle(.plain)
-                            .font(.system(size: 12))
-                            .foregroundStyle(Palette.ground)
-                            .padding(.horizontal, 11)
-                            .padding(.vertical, 5)
-                            .background(Palette.ink, in: Capsule())
-                    }
-                }
-                .padding(.leading, 16)
-                .padding(.trailing, 10)
-                .padding(.vertical, 9)
-                .background(Palette.ground, in: Capsule())
-                .overlay(Capsule().strokeBorder(Palette.hairline, lineWidth: 1))
-                .shadow(color: .black.opacity(0.12), radius: 20, y: 6)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-        }
-    }
-
-    static func isStorePage(_ url: URL) -> Bool {
-        guard url.scheme?.lowercased() == "https", url.user == nil, url.password == nil else { return false }
-        let host = url.host()?.lowercased() ?? ""
-        return host == "chromewebstore.google.com"
-            || (host == "chrome.google.com" && url.path.hasPrefix("/webstore"))
     }
 }
 

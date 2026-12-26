@@ -137,11 +137,11 @@ enum WhatsNew {
 
     /// Only the current release is shown. Release preparation verifies its version.
     static let notes: [Notes] = [
-        Notes(version: "0.4.43", date: "12 December 2026",
-              headline: "Links open where you expect",
+        Notes(version: "0.4.44", date: "25 December 2026",
+              headline: "Quieter extension installs",
               new: [],
-              better: ["A normal click takes you directly to the page. Command-click opens it in the background."],
-              fixed: ["Links that open through a website script now respect Command-click."])
+              better: ["Review extension updates that ask for more permissions in Settings › Extensions."],
+              fixed: ["Removed the floating Chrome Web Store install offer and the notification after a successful install."])
     ]
 }
 

@@ -897,14 +897,13 @@ final class Extensions: NSObject, ObservableObject {
         installed.removeAll { $0.id == id }
         installed.append(item)
         save()
-        if await load(item) {
-            browser?.announce("\(name) is installed")
-        } else {
-            browser?.announce("\(name) is installed, but WebKit couldn't start it")
+        if !(await load(item)) {
+            browser?.announce("Couldn't start \(name). See Settings › Extensions")
         }
     }
 
     func remove(_ id: String) {
+        updatesRequiringReview.remove(id)
         unload(id)
         ExtensionCapture.forget(id)
         errors[id] = nil
@@ -1085,10 +1084,11 @@ final class Extensions: NSObject, ObservableObject {
 
     private(set) var updateClock: Timer?
     private var updating: Set<String> = []
+    @Published private(set) var updatesRequiringReview: Set<String> = []
 
     /// Once a day, the store is asked whether anything installed from it has
     /// a newer version; if so it is fetched, checked and swapped in. One that
-    /// asks for more than it was installed with is asked about first.
+    /// asks for more than it was installed with waits for review in Settings.
     func checkForUpdates() {
         // A browser left open for days must keep checking, even if today's check is not due.
         if updateClock == nil {
@@ -1106,7 +1106,7 @@ final class Extensions: NSObject, ObservableObject {
         }
     }
 
-    func update(_ item: Installed) async {
+    func update(_ item: Installed, reviewPermissions: Bool = false) async {
         // Permission approval can wait past the next check; its staging folder must stay its own.
         guard updating.insert(item.id).inserted else { return }
         defer { updating.remove(item.id) }
@@ -1145,7 +1145,10 @@ final class Extensions: NSObject, ObservableObject {
             // allowed when it was added or last asked about.
             let wants = Set(Extensions.grants(found, in: staged))
             if !wants.isSubset(of: Set(current.permissions)) {
-                guard await ask(install: "An update to \(item.name)", wants: Extensions.describe(found, in: staged), icon: found.icon(for: CGSize(width: 64, height: 64)), updating: true) else {
+                updatesRequiringReview.insert(item.id)
+                guard reviewPermissions,
+                      await ask(install: current.name, wants: Extensions.describe(found, in: staged),
+                                icon: found.icon(for: CGSize(width: 64, height: 64)), updating: true) else {
                     return
                 }
             }
@@ -1160,6 +1163,7 @@ final class Extensions: NSObject, ObservableObject {
             installed[index].version = found.version ?? version
             installed[index].permissions = wants.sorted()
             save()
+            updatesRequiringReview.remove(item.id)
             if installed[index].enabled { await load(installed[index]) }
         } catch {
             NSLog("Extensions: update of %@ failed: %@", item.id, error.localizedDescription)
@@ -1365,9 +1369,9 @@ final class Extensions: NSObject, ObservableObject {
 
     func ask(install name: String, wants: [String], icon: NSImage?, updating: Bool = false) async -> Bool {
         await ask(
-            "Add “\(name)” to Moon?",
+            updating ? "Update “\(name)”?" : "Add “\(name)” to Moon?",
             detail: wants.isEmpty ? "It doesn't ask for anything special." : "It will be able to:\n• " + wants.joined(separator: "\n• "),
-            icon: icon, yes: "Add Extension", no: "Cancel", updating: updating
+            icon: icon, yes: updating ? "Update Extension" : "Add Extension", no: "Cancel", updating: updating
         )
     }
 

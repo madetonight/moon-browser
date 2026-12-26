@@ -26,7 +26,6 @@ final class StoreRelay: NSObject, WKScriptMessageHandler {
         MainActor.assumeIsolated {
             guard let tab else { return }
             if body["add"] != nil { tab.onStoreAdd?(tab) }
-            if let placed = body["placed"] as? String { tab.storePlaced = placed }
         }
     }
 
@@ -120,7 +119,6 @@ final class StoreRelay: NSObject, WKScriptMessageHandler {
           original.dataset.office = 'theirs';
           original.style.display = 'none';
           original.parentNode.insertBefore(ours, original.nextSibling);
-          window.webkit.messageHandlers.officeStore.postMessage({ placed: pageID() });
         }
         renderAll();
       }
@@ -138,7 +136,9 @@ final class StoreRelay: NSObject, WKScriptMessageHandler {
         if (!mine) return;
         e.preventDefault();
         e.stopImmediatePropagation();
-        if (!mine.disabled) window.webkit.messageHandlers.officeStore.postMessage({ add: true });
+        if (e.isTrusted && !mine.disabled) {
+          window.webkit.messageHandlers.officeStore.postMessage({ add: true });
+        }
       }, true);
 
       window.__officeStore = {
@@ -159,6 +159,13 @@ final class StoreRelay: NSObject, WKScriptMessageHandler {
       mend();
     })();
     """
+
+    static func isStorePage(_ url: URL) -> Bool {
+        guard url.scheme?.lowercased() == "https", url.user == nil, url.password == nil else { return false }
+        let host = url.host()?.lowercased() ?? ""
+        return host == "chromewebstore.google.com"
+            || (host == "chrome.google.com" && url.path.hasPrefix("/webstore"))
+    }
 }
 
 extension Browser {
@@ -174,7 +181,7 @@ extension Browser {
     /// Tells a store page what is installed and what is on its way, so its
     /// button can say "Added to Search" or "Adding…".
     func tellStore(_ tab: Tab) {
-        guard #available(macOS 15.4, *), let url = tab.address, StoreOffer.isStorePage(url) else { return }
+        guard #available(macOS 15.4, *), let url = tab.address, StoreRelay.isStorePage(url) else { return }
         tab.tellStore(installed: Extensions.shared.installed.map(\.id), busy: Extensions.shared.busy)
     }
 

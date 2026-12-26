@@ -35,7 +35,7 @@ final class ExtensionUpdateTests: XCTestCase {
         }
         let controls = buttons(in: try XCTUnwrap(sheet.contentView))
         let cancel = try XCTUnwrap(controls.first { $0.title == "Cancel" })
-        let confirm = try XCTUnwrap(controls.first { $0.title == "Add Extension" })
+        let confirm = try XCTUnwrap(controls.first { $0.title == "Update Extension" })
         XCTAssertTrue(sheet.defaultButtonCell === cancel.cell, "Return must cancel the update")
         XCTAssertEqual(confirm.keyEquivalent, "")
         cancel.performClick(nil)
