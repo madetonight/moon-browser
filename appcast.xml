@@ -4,24 +4,23 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Moon</title>
         <item>
-            <title>0.4.44</title>
-            <pubDate>Fri, 25 Dec 2026 21:40:52 -0500</pubDate>
-            <link>https://github.com/madetonight/moon-browser/releases/tag/v0.4.44-beta</link>
-            <sparkle:version>2026122501</sparkle:version>
-            <sparkle:shortVersionString>0.4.44</sparkle:shortVersionString>
+            <title>0.4.45</title>
+            <pubDate>Thu, 31 Dec 2026 10:22:25 -0500</pubDate>
+            <link>https://github.com/madetonight/moon-browser/releases/tag/v0.4.45-beta</link>
+            <sparkle:version>2026123101</sparkle:version>
+            <sparkle:shortVersionString>0.4.45</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"><![CDATA[# Moon 0.4.44 beta
+            <description sparkle:format="markdown"><![CDATA[# Moon 0.4.45 beta
 
-- Removed the floating extension install offer and the notification after a successful install.
-- Extension updates that request more permissions now wait for review in Settings → Extensions.
+- Close a tab immediately with its close button or Command-W, including pages with unsaved edits.
 
 This Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization.
 ]]></description>
-            <enclosure url="https://github.com/madetonight/moon-browser/releases/download/v0.4.44-beta/Moon-0.4.44-arm64.dmg" length="5327184" type="application/octet-stream" sparkle:edSignature="Hz6UnpZPlJjaN8ExVd/8POTEKhcu9RettbVFx7j+ixjVSD4DtivUvXBm/pkH4gDqqkjNJrBe3zHoL42N7R4WBg=="></enclosure>
+            <enclosure url="https://github.com/madetonight/moon-browser/releases/download/v0.4.45-beta/Moon-0.4.45-arm64.dmg" length="5326019" type="application/octet-stream" sparkle:edSignature="m3jJ/AzdQiZ8LkhNbrEHMRmS7eXNZxPmah1VgSIAeJEKfaxAuODkXA3jxC6GSZlpJUOUg6MTaXaJPPagj3TADg=="></enclosure>
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: npcjZyNmD+v+ovdw237zVMsO/zarLRAyq0h4gYmcbvoQW8LaK8lQ5W4Vee/UltC4gO6949+xDvwx9oiK3LRIAA==
-length: 1707
+edSignature: 8QCYE3vzRo4EbdMUnYuiDaTbC2FL3x59rOXpwKA+AR3Muj7FlXFCD4loRrgZnss4ihlvk47yTC25X+nnES5tDw==
+length: 1611
 -->
