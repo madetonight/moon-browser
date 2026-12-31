@@ -1,22 +1,22 @@
 {
   "repository": "madetonight/moon-browser",
-  "tag": "v0.4.44-beta",
-  "build": "2026122501",
-  "title": "Moon 0.4.44 beta",
+  "tag": "v0.4.45-beta",
+  "build": "2026123101",
+  "title": "Moon 0.4.45 beta",
   "keep_latest_only": true,
   "assets": [
     {
-      "name": "Moon-0.4.44-arm64.dmg",
-      "blob": "f12d76bb5d459f65b8aac0da60d0fc5031dc1878",
-      "size": 5327184,
-      "sha256": "cfb98ece2c4cce7358f30da656c225fc6d1a1c230dbce06a02c82140cde28b62"
+      "name": "Moon-0.4.45-arm64.dmg",
+      "blob": "953a98af2b09023ad8872a6ffb0f6f69dfc40f71",
+      "size": 5326019,
+      "sha256": "eaf453915df0c1c01d3a8e23c2acc7526dc902b988cb5d848eeeda73ca1187ea"
     }
   ],
   "feed": {
     "name": "appcast.xml",
-    "blob": "d6d0f8fb5a599d1526ed3b4fc2d6485b57b1f521",
-    "size": 1851,
-    "sha256": "1dbbfba59354d5f2283e2520046f37539cac88f4c7eefba930a016fb088f74e8"
+    "blob": "30b2815cbbef22ea8a00bbac48ef2cbe9e9193d3",
+    "size": 1755,
+    "sha256": "784fd631c766d1c03908f60eb7033005636adc46a9fdc73bbd4e906da69b334a"
   },
-  "notes": "- Removed the floating extension install offer and the notification after a successful install.\n- Extension updates that request more permissions now wait for review in Settings \u2192 Extensions.\n\nThis Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization."
+  "notes": "- Close a tab immediately with its close button or Command-W, including pages with unsaved edits.\n\nThis Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization."
 }

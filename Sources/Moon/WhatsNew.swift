@@ -137,11 +137,11 @@ enum WhatsNew {
 
     /// Only the current release is shown. Release preparation verifies its version.
     static let notes: [Notes] = [
-        Notes(version: "0.4.44", date: "25 December 2026",
-              headline: "Quieter extension installs",
+        Notes(version: "0.4.45", date: "31 December 2026",
+              headline: "Close tabs in one step",
               new: [],
-              better: ["Review extension updates that ask for more permissions in Settings › Extensions."],
-              fixed: ["Removed the floating Chrome Web Store install offer and the notification after a successful install."])
+              better: ["The close button and Command-W close edited tabs immediately."],
+              fixed: ["Removed Moon’s close-tab confirmation."])
     ]
 }
 

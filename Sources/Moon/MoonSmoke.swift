@@ -73,7 +73,17 @@ import WebKit
                 let fixture = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab"
                 checks["extension_loaded_by_moon_host"] = Extensions.shared.contexts[fixture] != nil
                 checks["private_tab_still_excludes_extension"] = privateTab.web.configuration.webExtensionController == nil
-                browser.close(tab); browser.close(privateTab)
+                try await web.callAsyncJavaScript("window.__moonMarkDirty()", arguments: [:], in: nil, contentWorld: Web.world)
+                try await wait { !tab.moonDirtyFrames.isEmpty }
+                let closedAddress = tab.address
+                let previousIDs = Set(browser.tabs.map(\.id))
+                browser.close(tab)
+                checks["dirty_tab_closes_immediately"] = !browser.tabs.contains { $0.id == tab.id }
+                browser.reopen()
+                checks["closed_dirty_tab_can_be_reopened"] = browser.tabs.contains {
+                    !previousIDs.contains($0.id) && $0.address == closedAddress
+                }
+                browser.close(privateTab)
             } catch {
                 checks["fixture_completed"] = false
                 try? Data(String(describing: error).utf8).write(to: Store.file("smoke-error.txt"))

@@ -3616,7 +3616,6 @@ final class Browser: NSObject, ObservableObject {
     /// ⌘W, or the cross on the tab. Closing the last one leaves a blank tab
     /// behind; closing that blank tab closes the window.
     func close(_ tab: Tab) {
-        guard MoonDraftRelay.confirmClosing(tab, in: window) else { return }
         guard let index = tabs.firstIndex(where: { $0.id == tab.id }) else { return }
         let pair = split(for: tab)
         let partner = pair.flatMap { pair in tabs.first { $0.id == pair.partner(of: tab.id) } }
