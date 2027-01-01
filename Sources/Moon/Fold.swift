@@ -46,7 +46,7 @@ struct Fold: View {
     @ObservedObject var prefs: Preferences
     @Environment(\.moonSidebarGlass) private var sidebarGlass
 
-    /// The horizontal strip going back in after the pointer leaves it.
+    /// Pending exit, cancelled on re-entry anywhere in the open panel.
     @State private var leaving: DispatchWorkItem?
     /// The horizontal strip coming out after the pointer settles at the top.
     @State private var arriving: DispatchWorkItem?
@@ -136,6 +136,15 @@ struct Fold: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity,
                alignment: onRight ? .topTrailing : .topLeading)
         .ignoresSafeArea()
+        .background(alignment: onRight ? .trailing : .leading) {
+            if folding, prefs.sidebar {
+                SidebarEdgeTracking { event, window in
+                    pointer.withEvent(event, in: window) { follow() }
+                }
+                .frame(width: Fold.sideEdge)
+                .frame(maxHeight: .infinity)
+            }
+        }
         .onAppear {
             hideLights()
             watch()
@@ -148,7 +157,7 @@ struct Fold: View {
         // hide the lights of; they go once there is one.
         .background(WindowSetup { window in
             window.standardWindowButton(.closeButton)?.superview?.isHidden = lightsOff && !window.styleMask.contains(.fullScreen)
-            pointer.window = window
+            pointer.attach(to: window)
             watch()
         })
         .onChange(of: lightsOff) { _, _ in hideLights() }
@@ -278,14 +287,18 @@ struct Fold: View {
             let onWindow = top == window.windowNumber
             let onOwnPanel = !onWindow && NSApp.window(withWindowNumber: top) != nil
                 && !Browsers.all.contains { $0.window?.windowNumber == top }
-            let reach = prefs.sidebar ? prefs.columnWidth : Metrics.strip
+            let reach = prefs.sidebar ? prefs.columnWidth + 6 : Metrics.strip
             // An extension's popup hangs from its button in the column: the
             // column stays out while it is up, or the popup is left hanging
             // from nothing (see ExtensionPopup).
             let popup = if #available(macOS 15.4, *) { ExtensionPopup.shared.isUp } else { false }
             let over = onOwnPanel || popup || holding || overshot || (onWindow && inWindow && distance < reach)
             if over != inside { inside = over }
-            peek(over)
+            if prefs.sidebar && !over {
+                scheduleSidebarExit(from: window)
+            } else {
+                peek(over)
+            }
         } else if inWindow, distance < (prefs.sidebar ? Fold.sideEdge : Fold.topEdge),
                   // In full screen, not from the corner where macOS brings
                   // the window's buttons down with the menu bar: the column
@@ -322,10 +335,38 @@ struct Fold: View {
         self.arriving = nil
     }
 
-    /// The sidebar responds immediately. The top strip keeps its grace
-    /// period for pointer movement around the menu bar.
+    // Tracking exits and window events can arrive out of order as the
+    // sidebar slides under the mouse. Confirm departure against the live
+    // pointer once, without polling or extending the deadline on every move.
+    private func scheduleSidebarExit(from window: NSWindow) {
+        guard leaving == nil else { return }
+        let exit = DispatchWorkItem { [weak window] in
+            leaving = nil
+            guard let window, pointer.window === window, folding, prefs.sidebar,
+                  browser.peeking, !inside else { return }
+            let point = window.mouseLocationOutsideOfEventStream
+            let width = window.frame.width
+            let distance = onRight ? width - point.x : point.x
+            if point.y >= 0, point.y < window.frame.height,
+               distance >= 0, distance < prefs.columnWidth + 6,
+               NSWindow.windowNumber(at: window.convertPoint(toScreen: point),
+                                     belowWindowWithWindowNumber: 0) == window.windowNumber {
+                inside = true
+                return
+            }
+            peek(false)
+        }
+        leaving = exit
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(50), execute: exit)
+    }
+
     private func peek(_ out: Bool) {
         if prefs.sidebar {
+            if out {
+                leaving?.cancel()
+                leaving = nil
+                if !inside { inside = true }
+            }
             guard browser.peeking != out, out || (browser.editingTab == nil && !holding) else { return }
             browser.peek(out)
             return
@@ -490,12 +531,44 @@ private struct FoldShadow: ViewModifier {
     }
 }
 
+/// Reports an actual edge entry even when the window is not sending ordinary
+/// mouse moves. Leave clicks and scrolling to the page under the edge.
+struct SidebarEdgeTracking: NSViewRepresentable {
+    let moved: (NSEvent, NSWindow) -> Void
+
+    func makeNSView(context: Context) -> EdgeView { EdgeView() }
+
+    func updateNSView(_ view: EdgeView, context: Context) { view.moved = moved }
+
+    final class EdgeView: NSView {
+        var moved: ((NSEvent, NSWindow) -> Void)?
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func updateTrackingAreas() {
+            super.updateTrackingAreas()
+            trackingAreas.forEach(removeTrackingArea)
+            addTrackingArea(NSTrackingArea(rect: .zero,
+                                           options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect],
+                                           owner: self))
+        }
+
+        override func mouseEntered(with event: NSEvent) { follow(event) }
+        override func mouseMoved(with event: NSEvent) { follow(event) }
+        override func mouseExited(with event: NSEvent) { follow(event) }
+
+        private func follow(_ event: NSEvent) {
+            if let window { moved?(event, window) }
+        }
+    }
+}
+
 /// The pointer's moves, wherever it goes, while something is folded: over
 /// this app's windows, and over everything else while another app is in
 /// front, since the edge is still the edge with Search behind.
 @MainActor
-private final class Pointer {
-    weak var window: NSWindow?
+final class Pointer {
+    private(set) weak var window: NSWindow?
     /// Local mouse events already identify the receiving window. Asking the
     /// WindowServer again on every high-frequency move stalls the UI thread.
     private(set) var eventWindowNumber: Int?
@@ -508,6 +581,21 @@ private final class Pointer {
     /// The window's own say on mouse-moved events, given back when the
     /// watch ends.
     private var accepted = false
+
+    func attach(to window: NSWindow) {
+        guard self.window !== window else { return }
+        stop()
+        self.window = window
+    }
+
+    func withEvent(_ event: NSEvent, in window: NSWindow, follow: () -> Void) {
+        guard self.window === window else { return }
+        eventWindowNumber = window.windowNumber
+        eventScreenPoint = window.convertPoint(toScreen: event.locationInWindow)
+        follow()
+        eventWindowNumber = nil
+        eventScreenPoint = nil
+    }
 
     func start(_ moved: @escaping @MainActor () -> Void) {
         guard local == nil, let window else { return }

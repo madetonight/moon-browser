@@ -50,6 +50,70 @@ final class SidebarPresentationTests: XCTestCase {
         }
     }
 
+    func testFoldedSidebarRevealsFromNativeEdgeTrackingOnEitherSide() async throws {
+        _ = NSApplication.shared
+        let browser = Browser(record: WindowRecord())
+        let prefs = browser.prefs
+        let previous = (prefs.sidebar, prefs.sidePosition)
+        defer {
+            (prefs.sidebar, prefs.sidePosition) = previous
+            browser.closeAll()
+        }
+        prefs.sidebar = true
+        prefs.sidePosition = .left
+        browser.folded = true
+        let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: 900, height: 600),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let host = NSHostingView(rootView: Fold(browser: browser, prefs: prefs))
+        window.contentView = host
+        window.orderFrontRegardless()
+        windows.append(window)
+
+        for side in [SidebarPosition.left, .right] {
+            prefs.sidePosition = side
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(150))
+            let edge = try XCTUnwrap(findEdge(in: host))
+            XCTAssertFalse(browser.peeking)
+            // Deliver AppKit tracking events directly, independent of the
+            // window-wide mouse-moved monitor's delivery.
+            let x = side == .left ? 2.0 : window.frame.width - 2
+            edge.mouseEntered(with: try trackingEvent(.mouseEntered, x: x, in: window))
+            XCTAssertTrue(browser.peeking, "Hover should reveal the sidebar on the \(side) edge")
+            let tabX = side == .left ? prefs.columnWidth - 10 : window.frame.width - prefs.columnWidth + 10
+            let tab = try trackingEvent(.mouseExited, x: tabX, in: window)
+            let page = try trackingEvent(.mouseExited, x: 450, in: window)
+            edge.mouseExited(with: tab)
+            try await Task.sleep(for: .milliseconds(130))
+            XCTAssertTrue(browser.peeking, "Leaving the edge for a tab must keep the sidebar open")
+            edge.mouseExited(with: page)
+            XCTAssertTrue(browser.peeking)
+            edge.mouseExited(with: tab)
+            try await Task.sleep(for: .milliseconds(90))
+            XCTAssertTrue(browser.peeking, "Returning to a row cancels a transient exit")
+            edge.mouseExited(with: page)
+            try await Task.sleep(for: .milliseconds(90))
+            XCTAssertFalse(browser.peeking)
+            edge.mouseEntered(with: try trackingEvent(.mouseEntered, x: x, in: window))
+            XCTAssertTrue(browser.peeking, "The next hover must reveal immediately")
+            edge.mouseExited(with: page)
+            try await Task.sleep(for: .milliseconds(90))
+            XCTAssertFalse(browser.peeking)
+        }
+    }
+
+    private func findEdge(in view: NSView) -> SidebarEdgeTracking.EdgeView? {
+        if let edge = view as? SidebarEdgeTracking.EdgeView { return edge }
+        return view.subviews.lazy.compactMap { self.findEdge(in: $0) }.first
+    }
+
+    private func trackingEvent(_ type: NSEvent.EventType, x: CGFloat, in window: NSWindow) throws -> NSEvent {
+        try XCTUnwrap(NSEvent.enterExitEvent(with: type, location: NSPoint(x: x, y: 240), modifierFlags: [],
+                                            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                                            context: nil, eventNumber: 0, trackingNumber: 0, userData: nil))
+    }
+
     private var windows: [NSWindow] = []
     override class func setUp() {
         setenv("MOON_PROBE", "sidebar-presentation-\(getpid())", 1)

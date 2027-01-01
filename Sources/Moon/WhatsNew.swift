@@ -137,11 +137,11 @@ enum WhatsNew {
 
     /// Only the current release is shown. Release preparation verifies its version.
     static let notes: [Notes] = [
-        Notes(version: "0.4.45", date: "31 December 2026",
-              headline: "Close tabs in one step",
+        Notes(version: "0.4.46", date: "1 January 2027",
+              headline: "More reliable sidebar hover",
               new: [],
-              better: ["The close button and Command-W close edited tabs immediately."],
-              fixed: ["Removed Moon’s close-tab confirmation."])
+              better: ["The sidebar reveals immediately when you hover at its edge."],
+              fixed: ["The sidebar stays open as you move from the edge onto a tab."])
     ]
 }
 
