@@ -33,37 +33,7 @@ final class MoonCustomizationTests: XCTestCase {
         XCTAssertFalse(Web.userAgentName.contains("Chrome"))
     }
 
-    func testStarOrbitsContinueInTheSameDirectionAcrossTheLoop() {
-        for near in [true, false] {
-            func point(at turn: CGFloat) -> CGPoint {
-                let projection = MoonStarOrbit(turn: turn, near: near).effectValue(size: .zero)
-                return CGPoint(x: projection.m31, y: projection.m32)
-            }
-
-            let start = point(at: 0), end = point(at: 1)
-            XCTAssertEqual(start.x, end.x, accuracy: 0.000001)
-            XCTAssertEqual(start.y, end.y, accuracy: 0.000001)
-
-            let before = point(at: 0.999), after = point(at: 0.001)
-            XCTAssertGreaterThan(hypot(after.x - start.x, after.y - start.y), 0.05)
-            XCTAssertEqual(end.x - before.x, after.x - start.x, accuracy: 0.002)
-            XCTAssertEqual(end.y - before.y, after.y - start.y, accuracy: 0.002)
-        }
-    }
-
-    func testHomeSitesPreferBookmarksAndUseCleanOriginsForRecentVisits() throws {
-        let saved = try XCTUnwrap(URL(string: "https://www.example.com/a-bookmark"))
-        let repeated = try XCTUnwrap(URL(string: "https://example.com/again"))
-        let recent = try XCTUnwrap(URL(string: "https://moon.example:9443/private/query?sample=1#detail"))
-        let result = MoonHomeSite.choose(
-            bookmarks: [.site("Saved website", saved), .site("Same site", repeated)],
-            recent: [.init(key: "recent", address: "", title: "Page", url: recent, last: Date(), count: 1)]
-        )
-        XCTAssertEqual(result.count, 4)
-        XCTAssertEqual(result[0].url, saved)
-        XCTAssertEqual(result[0].name, "Saved website")
-        XCTAssertEqual(result[1].url.absoluteString, "https://moon.example:9443/")
-        XCTAssertFalse(result.contains { $0.url == repeated })
+    func testRetiredAISettingsAreHidden() {
         XCTAssertEqual(SettingsPanel.Page.named("ai"), .general)
         XCTAssertFalse(SettingsPanel.Page.allCases.contains { $0.rawValue == "ai" })
     }

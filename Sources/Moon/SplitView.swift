@@ -111,7 +111,7 @@ private struct PaneLayers: View {
             // The page's own layers — its cover, the floating video's line,
             // its trouble, the history disc — without the page, which is
             // the stage's.
-            Page(tab: tab, holdsPage: false, corner: corner, browser: browser)
+            Page(tab: tab, holdsPage: false, corner: corner, browser: browser, paired: paired)
 
             // An empty page of a pair: the field, and the tabs already open,
             // to bring one in. Gone while something is typed, when the field's

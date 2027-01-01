@@ -137,11 +137,11 @@ enum WhatsNew {
 
     /// Only the current release is shown. Release preparation verifies its version.
     static let notes: [Notes] = [
-        Notes(version: "0.4.46", date: "1 January 2027",
-              headline: "More reliable sidebar hover",
+        Notes(version: "0.4.47", date: "1 January 2027",
+              headline: "A simpler new tab",
               new: [],
-              better: ["The sidebar reveals immediately when you hover at its edge."],
-              fixed: ["The sidebar stays open as you move from the edge onto a tab."])
+              better: ["A glowing moon and a focused address bar on a black background."],
+              fixed: [])
     ]
 }
 

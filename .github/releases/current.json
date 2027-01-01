@@ -1,22 +1,22 @@
 {
   "repository": "madetonight/moon-browser",
-  "tag": "v0.4.46-beta",
-  "build": "2027010101",
-  "title": "Moon 0.4.46 beta",
+  "tag": "v0.4.47-beta",
+  "build": "2027010102",
+  "title": "Moon 0.4.47 beta",
   "keep_latest_only": true,
   "assets": [
     {
-      "name": "Moon-0.4.46-arm64.dmg",
-      "blob": "c9193408c77e5746eda61970c9862d0e9b26e058",
-      "size": 5325498,
-      "sha256": "31ca544026613e4e7aa37426004b3b7e14313856ca31c5e9f026e70313ccd98a"
+      "name": "Moon-0.4.47-arm64.dmg",
+      "blob": "eb1347916daf46061b6ae8ed58501e2e8aac0f21",
+      "size": 5301077,
+      "sha256": "de34d9ec110589400afd8c15b8b5a50042dadade4085c79896bf92e12f370a18"
     }
   ],
   "feed": {
     "name": "appcast.xml",
-    "blob": "3aecf031e80e63ac02886186a42f6fa21402aefb",
-    "size": 1814,
-    "sha256": "18aac624652e1df95ff0610eb0eead8bb753cc87004e5f0a1bb08617689d0643"
+    "blob": "16e78af3f9dfe6c7ff46eb04f2da9ae4f035c029",
+    "size": 1905,
+    "sha256": "b76dcd23cb160117a387e3d361823a9f11f30c36c0aaca946566ffdbb75aa109"
   },
-  "notes": "- Hover at either window edge to reveal the auto-hide sidebar immediately. It stays open as you move onto and between tabs, then slides away when you leave.\n\nThis Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization."
+  "notes": "- New tabs focus the address bar automatically, so you can type as soon as they open.\n- The new-tab page has a glowing moon on a black background, with the address bar below it. Website shortcuts and keyboard hints have been removed from the page.\n\nThis Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization."
 }

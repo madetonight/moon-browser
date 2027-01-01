@@ -14,35 +14,20 @@ struct Omnibox: View {
     @Environment(\.moonWindowGlass) private var windowGlass
 
     private var privateTab: Bool { browser.active?.shy == true || browser.ghostWindow }
-    private var showsSky: Bool { !over && !paired && !privateTab && !browser.summoning }
+    private var showsMoonHome: Bool { !over && !paired && !privateTab && !browser.summoning }
     private var showsSuggestions: Bool { !browser.offers.isEmpty || browser.siteOffer != nil }
-    private var showsSites: Bool { browser.typed.isEmpty && !showsSuggestions }
 
     var body: some View {
         GeometryReader { geometry in
             let width = min(Metrics.fieldWidth, max(0, geometry.size.width - 28))
-            if showsSky {
+            if showsMoonHome {
                 if browser.fieldShowing {
-                    MoonNightSky {
-                        VStack(spacing: 22) {
-                            MoonHomeMark()
-                            address(width: width, night: true).zIndex(1)
-                            MoonHomeSites(bookmarks: browser.bookmarks, history: browser.history) { browser.visit($0) }
-                                .opacity(showsSites ? 1 : 0)
-                                .allowsHitTesting(showsSites)
-                                .accessibilityHidden(!showsSites)
-                        }
-                        .frame(width: width)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .overlay(alignment: .bottom) {
-                            if geometry.size.height >= 420 {
-                                MoonWelcomeShortcuts()
-                                    .foregroundStyle(.white.opacity(0.58))
-                                    .padding(.bottom, 22)
-                            }
-                        }
-                        .animation(Motion.quick, value: showsSites)
+                    VStack(spacing: 30) {
+                        MoonHomeMark(diameter: min(124, geometry.size.width * 0.40, geometry.size.height * 0.26))
+                        address(width: width, night: true)
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .environment(\.colorScheme, .dark)
                     .transition(.opacity)
                 }
             } else {
@@ -61,11 +46,6 @@ struct Omnibox: View {
                         .ignoresSafeArea(.all, edges: fitted ? [] : .all)
                         .onTapGesture { browser.dismiss() }
                         .transition(.opacity)
-                } else if !paired, !browser.summoning {
-                    MoonWelcomeShortcuts()
-                        .foregroundStyle(Palette.muted)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                        .padding(.bottom, 24)
                 }
                 VStack(spacing: 14) {
                     address(width: width)
@@ -108,7 +88,7 @@ struct Omnibox: View {
         .background {
             let shape = RoundedRectangle(cornerRadius: 14)
             if night {
-                shape.fill(Color(red: 0.095, green: 0.125, blue: 0.20))
+                shape.fill(Color(white: 0.092))
             } else if !windowGlass || over {
                 shape.fill(Palette.ground.opacity(windowGlass ? 0.96 : 1))
             }
@@ -320,13 +300,6 @@ private struct SiteOfferRow: View {
     }
 }
 
-/// The breath under the field: a soft shape of ink, blurred, moved by Core
-/// Animation. Animated by SwiftUI, it was drawn again on the main thread
-/// every frame for as long as an empty tab was showing — 18% of a core with
-/// the window doing nothing (24 Sep 2026). As a layer's shadow, breathed by
-/// Core Animation, it is played in the render server and costs the app
-/// nothing; and it is a layer, not a second SwiftUI view to build before
-/// the first frame.
 /// The field itself, in AppKit.
 ///
 /// SwiftUI's TextField can hold a string and nothing else, and the whole point
@@ -365,6 +338,7 @@ struct AddressField: NSViewRepresentable {
         let label = searchesWeb ? "Search or enter an address" : "Enter a web address"
         if field.placeholderAttributedString?.string != label || coordinator.night != night {
             coordinator.night = night
+            field.appearance = night ? NSAppearance(named: .darkAqua) : nil
             field.setAccessibilityLabel(label)
             field.placeholderAttributedString = NSAttributedString(
                 string: label,
@@ -391,8 +365,12 @@ struct AddressField: NSViewRepresentable {
         }
 
         if coordinator.answered != browser.focusRequest {
-            coordinator.answered = browser.focusRequest
-            DispatchQueue.main.async { coordinator.focus(field) }
+            let request = browser.focusRequest
+            let tab = browser.activeID
+            coordinator.answered = request
+            DispatchQueue.main.async {
+                coordinator.focus(field, request: request, tab: tab, searchesWeb: searchesWeb)
+            }
         }
     }
 
@@ -433,19 +411,21 @@ struct AddressField: NSViewRepresentable {
         }
 
         /// The keys to the field, now if it is in a window, or the moment it is.
-        @MainActor func focus(_ field: Field) {
+        @MainActor func focus(_ field: Field, request: Int, tab: Tab.ID?, searchesWeb: Bool) {
+            // A field can linger during a transition while a newer one mounts.
+            guard browser.focusRequest == request, browser.activeID == tab,
+                  browser.fieldShowing, searchesWeb == (browser.active?.isBlank ?? true) else { return }
             guard let window = field.window else {
                 field.arrived = { [weak self, weak field] in
                     DispatchQueue.main.async {
-                        guard let self, let field, self.browser.fieldShowing else { return }
-                        self.focus(field)
+                        guard let self, let field else { return }
+                        self.focus(field, request: request, tab: tab, searchesWeb: searchesWeb)
                     }
                 }
                 return
             }
             field.arrived = nil
-            window.makeFirstResponder(field)
-            guard let editor = field.currentEditor() as? NSTextView else { return }
+            guard window.makeFirstResponder(field), let editor = field.currentEditor() as? NSTextView else { return }
             defer { browser.fieldFocused(in: window) }
             // The system paints selected text as a block of accent colour,
             // which over this pale field is the loudest thing in the

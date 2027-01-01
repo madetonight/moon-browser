@@ -191,14 +191,3 @@ struct MoonWelcomeHeading: View {
         }.foregroundStyle(Palette.ink)
     }
 }
-
-struct MoonWelcomeShortcuts: View {
-    var body: some View {
-        HStack(spacing: 22) {
-            Text("New tab  ⌘T")
-            Text("Switch tabs  ⌃Tab")
-            Text("Address  ⌘L")
-        }.font(.system(size: 11)).allowsHitTesting(false)
-    }
-}
-

@@ -19,6 +19,7 @@ struct Page: View {
     /// The window, for a tab showing one of Moon's own pages, which are
     /// drawn here in the web page's place (see InternalPages.swift).
     var browser: Browser?
+    var paired = false
 
     var body: some View {
         ZStack {
@@ -31,6 +32,12 @@ struct Page: View {
             // the tab stayed empty. Nothing, then the page, is a change.
             if holdsPage {
                 WebStage(page: !tab.isWeb || tab.asleep || tab.floating ? nil : tab.web, corner: corner)
+            }
+
+            if tab.isBlank, !tab.shy, !paired, let browser, !browser.ghostWindow {
+                Color.black
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
 
             if let page = tab.page, let browser {

@@ -3579,6 +3579,7 @@ final class Browser: NSObject, ObservableObject {
         rememberSession()
         editing = false
         typed = tab.isBlank ? tab.draft : ""
+        if tab.isBlank { askFocus() }
     }
 
     /// ⌘W closes what is in front: a peek, then a card over the page (What's
