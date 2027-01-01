@@ -4,23 +4,23 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Moon</title>
         <item>
-            <title>0.4.45</title>
-            <pubDate>Thu, 31 Dec 2026 10:22:25 -0500</pubDate>
-            <link>https://github.com/madetonight/moon-browser/releases/tag/v0.4.45-beta</link>
-            <sparkle:version>2026123101</sparkle:version>
-            <sparkle:shortVersionString>0.4.45</sparkle:shortVersionString>
+            <title>0.4.46</title>
+            <pubDate>Fri, 01 Jan 2027 12:00:09 -0500</pubDate>
+            <link>https://github.com/madetonight/moon-browser/releases/tag/v0.4.46-beta</link>
+            <sparkle:version>2027010101</sparkle:version>
+            <sparkle:shortVersionString>0.4.46</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"><![CDATA[# Moon 0.4.45 beta
+            <description sparkle:format="markdown"><![CDATA[# Moon 0.4.46 beta
 
-- Close a tab immediately with its close button or Command-W, including pages with unsaved edits.
+- Hover at either window edge to reveal the auto-hide sidebar immediately. It stays open as you move onto and between tabs, then slides away when you leave.
 
 This Apple Development-signed beta supports Apple silicon Macs on macOS 26 or later. One DMG serves manual installation and in-app updates. The beta has no Apple notarization.
 ]]></description>
-            <enclosure url="https://github.com/madetonight/moon-browser/releases/download/v0.4.45-beta/Moon-0.4.45-arm64.dmg" length="5326019" type="application/octet-stream" sparkle:edSignature="m3jJ/AzdQiZ8LkhNbrEHMRmS7eXNZxPmah1VgSIAeJEKfaxAuODkXA3jxC6GSZlpJUOUg6MTaXaJPPagj3TADg=="></enclosure>
+            <enclosure url="https://github.com/madetonight/moon-browser/releases/download/v0.4.46-beta/Moon-0.4.46-arm64.dmg" length="5325498" type="application/octet-stream" sparkle:edSignature="heKuaQw+gvhespDX8VWoLYMzEnLdW/pXGWLNMS0hiGPh/ExefOq5+g0GVbvDTeGT7eRy1YsmsqqFcmlkKVhwDg=="></enclosure>
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: 8QCYE3vzRo4EbdMUnYuiDaTbC2FL3x59rOXpwKA+AR3Muj7FlXFCD4loRrgZnss4ihlvk47yTC25X+nnES5tDw==
-length: 1611
+edSignature: TrxvfCgZJbevzXERB2EvwioKqWEmKOvk+Bg38vHnOkmgAH/x08AxiVGgM8X5V4G0wwCtC/ika3YjnWFBSV+kDg==
+length: 1670
 -->
